@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, datetime
+from time import sleep
 
 import streamlit as st
+from streamlit_ace import st_ace
 
 from src.database import (
     get_daily_problem,
@@ -195,11 +197,34 @@ def show_editor(problem: dict) -> None:
         state.active_problem_id = problem["id"]
         state.editor = problem["starter_code"]
         state.pop("last_report", None)
+        state.pop("pending_submit", None)
 
     st.subheader("Python editor")
-    code = st.text_area("Python code", key="editor", height=350, label_visibility="collapsed")
+    code = st_ace(
+        value=state.editor,
+        key=f"ace_{problem['id']}",
+        language="python",
+        theme="monokai",
+        keybinding="vscode",
+        height=350,
+        tab_size=4,
+        font_size=14,
+        show_gutter=True,
+        show_print_margin=False,
+        wrap=False,
+        auto_update=True,
+    )
+    if code is not None:
+        state.editor = code
+
     st.caption("2-second time limit. Only run code and tests you trust on this computer.")
-    if st.button("Run & Submit", type="primary", disabled=not code.strip()):
+    if st.button("Run & Submit", type="primary", disabled=not (code or "").strip()):
+        # Ace sends edits after 200 ms. Let the latest edit trigger the grading rerun.
+        state.pending_submit = problem["id"]
+        sleep(0.3)
+        st.rerun()
+
+    if state.pop("pending_submit", None) == problem["id"] and code and code.strip():
         with st.spinner("Running tests…"):
             report = evaluate_code(
                 code, problem["func_name"], problem["test_cases"], timeout_sec=2.0
@@ -226,16 +251,6 @@ def main() -> None:
     if get_stats()["total"] == 0:
         seed_initial_problems()
 
-    st.html("""
-        <style>
-        .st-key-editor textarea {
-            font-family: Consolas, "Liberation Mono", monospace;
-            font-size: 15px;
-            line-height: 1.6;
-            tab-size: 4;
-        }
-        </style>
-    """)
     st.title("Daily Code Dojo")
     with st.sidebar:
         st.subheader("Your progress")

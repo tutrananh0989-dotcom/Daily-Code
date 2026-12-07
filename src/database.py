@@ -90,25 +90,25 @@ def backfill_reference_solutions(problems: Iterable[dict]) -> None:
         db.executemany(_FILL_REFERENCE, (p for p in problems if p.get("reference_solution")))
 
 
-def upsert_problem(problem: dict) -> bool:
-    """Count only new slugs. Reimports may fill a missing reference solution."""
+def upsert_problem(problem: dict, *, unique_title: bool = False) -> bool:
+    """Count only new slugs and optionally skip titles already in the bank."""
     cases = problem["test_cases"]
     if isinstance(cases, str):
         cases = json.loads(cases)
-    values = {"reference_solution": None, **problem, "test_cases": json.dumps(cases, allow_nan=False)}
+    values = {"reference_solution": None, **problem, "test_cases": json.dumps(cases, allow_nan=False),
+              "unique_title": unique_title}
     with _connection() as db:
         cursor = db.execute("""
             INSERT INTO problems (
                 slug, title, difficulty, category, description,
                 func_name, starter_code, test_cases, reference_solution
-            ) VALUES (
-                :slug, :title, :difficulty, :category, :description,
+            ) SELECT :slug, :title, :difficulty, :category, :description,
                 :func_name, :starter_code, :test_cases, :reference_solution
-            )
+            WHERE NOT :unique_title OR NOT EXISTS (SELECT 1 FROM problems WHERE title = :title)
             ON CONFLICT(slug) DO NOTHING
         """, values)
         inserted = cursor.rowcount == 1
-        if not inserted and values["reference_solution"]:
+        if not inserted and not unique_title and values["reference_solution"]:
             db.execute(_FILL_REFERENCE, values)
         return inserted
 

@@ -108,9 +108,37 @@ def _allclose(actual, expected, np) -> bool:
     return type(actual) is type(expected) and actual == expected
 
 
+def _plot_details(ax, fields) -> dict:
+    from matplotlib.collections import PathCollection
+    from matplotlib.colors import to_hex
+    from matplotlib.patches import Rectangle
+
+    bars = [patch for patch in ax.patches if isinstance(patch, Rectangle)]
+    details = {"title": ax.get_title(), "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(),
+               "num_lines": len(ax.lines), "has_legend": ax.get_legend() is not None,
+               "line_y": [line.get_ydata() for line in ax.lines],
+               "bar_heights": [bar.get_height() for bar in bars]}
+    if "line_x" in fields:
+        details["line_x"] = [line.get_xdata() for line in ax.lines]
+    if "bar_positions" in fields:
+        details["bar_positions"] = [[bar.get_x(), bar.get_width()] for bar in bars]
+    if "bar_colors" in fields:
+        details["bar_colors"] = [to_hex(bar.get_facecolor()) for bar in bars]
+    if "tick_labels" in fields:
+        details["tick_labels"] = [label.get_text() for label in ax.get_xticklabels()]
+    if "scatter_xy" in fields:
+        details["scatter_xy"] = [points.get_offsets() for points in ax.collections
+                                 if isinstance(points, PathCollection)]
+    if "subplots" in fields:
+        details["subplots"] = [_plot_details(other, {"line_x"}) for other in ax.figure.axes if other is not ax]
+    if "legend_labels" in fields:
+        legend = ax.get_legend()
+        details["legend_labels"] = [text.get_text() for text in legend.get_texts()] if legend else []
+    return _native(details)
+
+
 def _plot_matches(value: object, expected: dict) -> bool:
     import numpy as np
-    from matplotlib.container import BarContainer
 
     ax = _axes(value)
     if ax is None or not isinstance(expected, dict):
@@ -123,12 +151,12 @@ def _plot_matches(value: object, expected: dict) -> bool:
             return False
         return actual.shape == wanted.shape and bool(np.allclose(actual, wanted, equal_nan=True))
 
-    labels = {"title": ax.get_title(), "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(),
-              "num_lines": len(ax.lines), "has_legend": ax.get_legend() is not None}
-    if any(labels[key] != expected[key] for key in labels.keys() & expected.keys()):
+    details = _plot_details(ax, expected)
+    if any(not _allclose(details[key], expected[key], np)
+           for key in details.keys() & expected.keys() if key not in ("line_y", "bar_heights")):
         return False
     if "line_y" in expected:
-        actual_lines = [line.get_ydata() for line in ax.lines]
+        actual_lines = details["line_y"]
         wanted = expected["line_y"]
         if not isinstance(wanted, list):
             return False
@@ -139,11 +167,20 @@ def _plot_matches(value: object, expected: dict) -> bool:
         ):
             return False
     if "bar_heights" in expected:
-        heights = [bar.get_height() for container in ax.containers if isinstance(container, BarContainer)
-                   for bar in container.patches]
-        if not same_numeric_data(heights, expected["bar_heights"]):
+        if not same_numeric_data(details["bar_heights"], expected["bar_heights"]):
             return False
     return True
+
+
+def _case_args(case: dict) -> list:
+    args = deepcopy(case["args"])
+    if case.get("pandas_args"):
+        import pandas as pd
+        args = [pd.DataFrame(arg) if isinstance(arg, dict) else arg for arg in args]
+    if case.get("numpy_args"):
+        import numpy as np
+        args = [np.asarray(arg) if isinstance(arg, list) else arg for arg in args]
+    return args
 
 
 def _run_assertion(source: str, namespace: dict) -> None:
@@ -176,14 +213,7 @@ def _grade_case(number: int, case: dict, function: Callable, namespace: dict) ->
             if not isinstance(case.get("args"), list) or "expected" not in case:
                 raise ValueError("Expected an args list and an expected value.")
             result.update(input=case["args"], expected=case["expected"])
-            args = deepcopy(case["args"])
-            if case.get("pandas_args"):
-                import pandas as pd
-                args = [pd.DataFrame(arg) if isinstance(arg, dict) else arg for arg in args]
-            if case.get("numpy_args"):
-                import numpy as np
-                args = [np.asarray(arg) if isinstance(arg, list) else arg for arg in args]
-            actual = function(*args)
+            actual = function(*_case_args(case))
             expected = case["expected"]
             mode = case.get("compare", "exact")
             native = _native(actual)

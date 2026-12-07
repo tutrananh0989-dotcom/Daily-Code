@@ -10,8 +10,12 @@ import ast
 import json
 import keyword
 import logging
+import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import nullcontext
+from dataclasses import dataclass
+from threading import Lock
 from textwrap import dedent, indent
 from urllib.parse import urlsplit
 
@@ -19,8 +23,10 @@ import requests
 
 if __package__:
     from .database import get_stats, init_db, upsert_problem
+    from .runner import _case_args, _native, _plot_details
 else:  # Also support "python src/fetcher.py".
     from database import get_stats, init_db, upsert_problem
+    from runner import _case_args, _native, _plot_details
 
 
 _LOG = logging.getLogger(__name__)
@@ -199,7 +205,7 @@ SEED_PROBLEMS = (
 
 
 def _science_seed(library: str, title: str, difficulty: str, signature: str,
-                  description: str, cases: list[tuple], solution: str) -> dict:
+                  description: str, cases: list[tuple], solution: str, *, imports_override: str = "") -> dict:
     imports = {
         "NumPy": "import numpy as np",
         "Pandas": "import pandas as pd",
@@ -208,7 +214,7 @@ def _science_seed(library: str, title: str, difficulty: str, signature: str,
     }
     problem = _seed(title, difficulty, f"Data Science - {library}", signature, description, cases, solution)
     for field in ("starter_code", "reference_solution"):
-        problem[field] = imports[library] + "\n\n\n" + problem[field]
+        problem[field] = (imports_override or imports[library]) + "\n\n\n" + problem[field]
     for case in problem["test_cases"]:
         case["pandas_args" if library == "Pandas" else "numpy_args"] = True
         case["compare"] = "plot" if library == "Matplotlib" else "allclose"
@@ -430,6 +436,570 @@ def seed_initial_problems() -> int:
     return sum(upsert_problem(problem) for problem in SEED_PROBLEMS) + seed_data_science_problems()
 
 
+@dataclass(frozen=True)
+class _DSExercise:
+    title: str
+    difficulty: str
+    signature: str
+    description: str
+    inputs: list[list]
+    solution: str
+    plot_fields: tuple[str, ...] = ()
+
+
+def _case_sizes(rng: random.Random) -> tuple[int, int, int]:
+    return rng.randint(6, 9), rng.randint(10, 13), rng.randint(14, 18)
+
+
+def _matrix(rng: random.Random, rows: int, columns: int) -> list[list[int]]:
+    return [[rng.randint(-9, 9) for _ in range(columns)] for _ in range(rows)]
+
+
+def _masked_stride(rng: random.Random) -> _DSExercise:
+    stride, threshold = rng.randint(2, 4), rng.randint(-5, 5)
+    operation = rng.choice(("sum", "count"))
+    inputs = [[[_matrix(rng, 3, size) for _ in range(blocks)]]
+              for blocks, size in enumerate(_case_sizes(rng), 2)]
+    reduction = "np.where(mask, values, 0).sum(axis=-1)" if operation == "sum" else "mask.sum(axis=-1)"
+    return _DSExercise(
+        f"Strided Masked {operation.title()} (step {stride}, threshold {threshold})", "Basic",
+        "masked_stride(tensor)",
+        f"Starting at index 0, take every {stride}th entry along the last axis of tensor. "
+        f"For each row in each block, {operation} the selected values at least {threshold}. "
+        "Return one result per row, with zero for an empty selection.", inputs,
+        f"""
+        values = tensor[..., ::{stride}]
+        mask = values >= {threshold}
+        return {reduction}
+        """,
+    )
+
+
+def _axis_scaling(rng: random.Random) -> _DSExercise:
+    axis, width = rng.randrange(2), rng.randint(3, 6)
+    standardize = rng.choice((False, True))
+    label = "Standardization" if standardize else "Min-Max Scaling"
+    inputs = [[_matrix(rng, size, width)] for size in _case_sizes(rng)]
+    if axis == 0:
+        for row in inputs[0][0]:
+            row[0] = 4
+    else:
+        inputs[0][0][0] = [4] * width
+    offset = "mean" if standardize else "min"
+    scale = f"matrix.std(axis={axis}, keepdims=True)" if standardize else f"np.ptp(matrix, axis={axis}, keepdims=True)"
+    return _DSExercise(
+        f"Axis {axis} {label} ({width} features)", "Easy", "scale_axis(matrix)",
+        f"Apply {label.lower()} along axis {axis}, using population standard deviation for standardization. "
+        "Return the input shape and use zeros where the scale is zero.", inputs,
+        f"""
+        centered = matrix - matrix.{offset}(axis={axis}, keepdims=True)
+        scale = {scale}
+        return np.divide(centered, scale, out=np.zeros_like(matrix, dtype=float), where=scale != 0)
+        """,
+    )
+
+
+def _moving_windows(rng: random.Random) -> _DSExercise:
+    window = rng.randint(2, 4)
+    if rng.choice((False, True)):
+        width = rng.randint(2, 4)
+        shape, axes = (window, width), "(-2, -1)"
+        inputs = [[_matrix(rng, size, width + 3)] for size in _case_sizes(rng)]
+    else:
+        shape, axes = window, "-1"
+        inputs = [[_matrix(rng, 1, size)[0]] for size in _case_sizes(rng)]
+    return _DSExercise(
+        f"Moving Average (window {shape})", "Medium", "window_means(values)",
+        f"Slide a window of shape {shape} over values with stride 1 and no padding. "
+        "Return the mean of each complete window, preserving the order and dimensionality of window positions.", inputs,
+        f"return np.lib.stride_tricks.sliding_window_view(values, {shape!r}).mean(axis={axes})",
+    )
+
+
+def _pairwise_distances(rng: random.Random) -> _DSExercise:
+    width = rng.randint(2, 7)
+    method = rng.choice(("Euclidean", "Cosine"))
+    inputs = []
+    for size in _case_sizes(rng):
+        left, right = _matrix(rng, size, width - 1), _matrix(rng, size // 2, width - 1)
+        inputs.append([[[1, *row] for row in left], [[-1, *row] for row in right]])
+    solution = "return np.linalg.norm(left[:, None] - right[None, :], axis=2)"
+    if method == "Cosine":
+        solution = """
+        norms = np.linalg.norm(left, axis=1)[:, None] * np.linalg.norm(right, axis=1)
+        return 1 - (left @ right.T) / norms
+        """
+    return _DSExercise(
+        f"Pairwise {method} Distance ({width} dimensions)", "Medium", "pairwise_distances(left, right)",
+        f"Return the {method.lower()} distance between every row of left and every row of right. "
+        "Rows are nonzero. For cosine distance use one minus cosine similarity.", inputs, solution,
+    )
+
+
+def _covariance_energy(rng: random.Random) -> _DSExercise:
+    width = rng.randint(3, 6)
+    components = rng.randint(1, width - 1)
+    small, medium, large = _case_sizes(rng)
+    constant = _matrix(rng, 1, width)[0]
+    return _DSExercise(
+        f"Covariance Energy (top {components} of {width})", "Hard", "retained_energy(observations)",
+        f"Treat columns as features. Compute their sample covariance matrix and return the share of total "
+        f"variance captured by its {components} largest eigenvalues. Return zero for a constant dataset.",
+        [[_matrix(rng, small, width)], [_matrix(rng, medium, width)], [[constant] * large]],
+        f"""
+        eigenvalues = np.linalg.eigvalsh(np.cov(observations, rowvar=False))
+        total = eigenvalues.sum()
+        return eigenvalues[-{components}:].sum() / total if total > 0 else 0.0
+        """,
+    )
+
+
+def _polynomial_fit(rng: random.Random) -> _DSExercise:
+    degree = rng.randint(1, 3)
+    inputs = []
+    for size in _case_sizes(rng):
+        x = rng.sample(range(-12, 13), size)
+        coefficients = _matrix(rng, 1, degree + 1)[0]
+        y = [sum(c * point**i for i, c in enumerate(coefficients)) + rng.randint(-3, 3) for point in x]
+        inputs.append([x, y, rng.sample(range(-8, 9), 4)])
+    return _DSExercise(
+        f"Least-Squares Forecast (degree {degree})", "Hard", "polynomial_forecast(x, y, query)",
+        f"Fit a degree-{degree} polynomial to x and y by ordinary least squares. "
+        "Return its predicted values at query points, in query order.", inputs,
+        f"""
+        coefficients = np.polynomial.polynomial.polyfit(x, y, {degree})
+        return np.polynomial.polynomial.polyval(query, coefficients)
+        """,
+    )
+
+
+def _table_filter(rng: random.Random) -> _DSExercise:
+    value, tag = rng.choice((("units", "region"), ("score", "tier"), ("volume", "channel")))
+    minimum, factor = rng.randint(-4, 4), rng.randint(2, 6)
+    groups = ("East", "West", "Central")
+    keep, exclude = rng.sample(groups, 2)
+    inputs = [[{value: [minimum, minimum - 1, minimum + 1, *_matrix(rng, 1, n - 3)[0]],
+                tag: [keep, keep, exclude, *rng.choices(groups, k=n - 3)], "id": list(range(n))}]
+              for n in _case_sizes(rng)]
+    return _DSExercise(
+        f"Filter {tag.title()} {keep} ({value} ≥ {minimum}, factor {factor})", "Basic", "filter_feature(frame)",
+        f"Keep rows with {tag} equal to {keep} and {value} at least {minimum}. Preserve row order and "
+        f"input columns. Add weighted_{value} equal to {value} multiplied by {factor}.", inputs,
+        f"""
+        selected = frame.loc[(frame[{tag!r}] == {keep!r}) & (frame[{value!r}] >= {minimum})]
+        return selected.assign(weighted_{value}=selected[{value!r}] * {factor})
+        """,
+    )
+
+
+def _table_groupby(rng: random.Random) -> _DSExercise:
+    key, subkey, value = rng.choice((("region", "shift", "sales"), ("team", "tier", "points"),
+                                      ("site", "line", "counted")))
+    inputs = [[{key: rng.choices(("A", "B", "C"), k=n), subkey: rng.choices((1, 2), k=n),
+                value: rng.choices([None, *range(-5, 10)], k=n)}] for n in _case_sizes(rng)]
+    return _DSExercise(
+        f"{key.title()} and {subkey.title()} Summary ({value})", "Easy", "group_metrics(frame)",
+        f"Group by {key} and {subkey}. Return both keys and columns mean, sum, std, and count for {value}. "
+        "Sort rows by both keys. Use sample standard deviation and count only non-missing values.", inputs,
+        f"""
+        return frame.groupby([{key!r}, {subkey!r}], as_index=False).agg(
+            mean=({value!r}, 'mean'), sum=({value!r}, 'sum'),
+            std=({value!r}, 'std'), count=({value!r}, 'count'))
+        """,
+    )
+
+
+def _group_imputation(rng: random.Random) -> _DSExercise:
+    group, value = rng.choice((("team", "score"), ("branch", "revenue"), ("sensor", "reading")))
+    method = rng.choice(("mean", "median"))
+    inputs = [[{group: ["A", "A", "B", "B", "C", *rng.choices(("A", "B"), k=n - 5)],
+                value: [rng.randint(1, 5), None, rng.randint(-5, 1), None, None,
+                        *rng.choices([None, *range(-6, 8)], k=n - 5)]}] for n in _case_sizes(rng)]
+    return _DSExercise(
+        f"{group.title()}-Wise {method.title()} Imputation ({value})", "Medium", "fill_group_missing(frame)",
+        f"Return the input table with missing {value} values filled with the {method} of their own {group}. "
+        "Preserve observed values, row order, and missing values in groups with no observations.", inputs,
+        f"""
+        typical = frame.groupby({group!r})[{value!r}].transform({method!r})
+        return frame.assign({value}=frame[{value!r}].fillna(typical))
+        """,
+    )
+
+
+def _rolling_table(rng: random.Random) -> _DSExercise:
+    value, window = rng.choice(("traffic", "demand", "temperature")), rng.randint(2, 5)
+    metric = rng.choice(("mean", "sum"))
+    return _DSExercise(
+        f"Rolling {metric.title()} of {value.title()} (window {window})", "Medium", "rolling_metric(frame)",
+        f"Return the rolling {metric} of {value} in input row order, with a trailing window of {window} rows. "
+        "Require a complete window of non-missing observations. Return a Series.",
+        [[{value: rng.choices([None, *range(1, 13)], k=size)}] for size in _case_sizes(rng)],
+        f"return frame[{value!r}].rolling(window={window}).{metric}()",
+    )
+
+
+def _pivot_summary(rng: random.Random) -> _DSExercise:
+    row, column = rng.choice((("branch", "shift"), ("region", "channel"), ("cohort", "plan")))
+    totals = rng.choice((False, True))
+    inputs = [[{row: rng.choices(("North", "South", "West"), k=n), column: rng.choices(("A", "B", "C"), k=n),
+                "units": rng.choices(range(1, 9), k=n)}] for n in _case_sizes(rng)]
+    solution = (f"return frame.pivot_table(index={row!r}, columns={column!r}, values='units', "
+                "aggfunc='sum', fill_value=0).reset_index()") if totals else (
+        f"return pd.crosstab(frame[{row!r}], frame[{column!r}]).reset_index()")
+    return _DSExercise(
+        f"{row.title()} by {column.title()} {'Unit Totals' if totals else 'Counts'}", "Medium", "pivot_summary(frame)",
+        f"Build a table with one row for each observed {row} and one column for each observed {column}. "
+        f"Use {'the sum of units' if totals else 'row counts'} for each combination and zero when absent. "
+        f"Sort row and column labels and return {row} as the first regular column.", inputs, solution,
+    )
+
+
+def _merge_ranking(rng: random.Random) -> _DSExercise:
+    key, label = rng.choice((("sku", "name"), ("station", "zone"), ("member", "team")))
+    k = rng.randint(2, 5)
+    inputs = []
+    for size in _case_sizes(rng):
+        inputs.append([{key: rng.sample(range(size), size), label: rng.choices(("A", "B", "C"), k=size)},
+                       {key: list(range(size - 1)), "units": rng.choices(range(1, 9), k=size - 1)},
+                       {key: list(range(1, size + 1)), "rate": rng.choices(range(1, 8), k=size)}])
+    return _DSExercise(
+        f"Top {k} {key.title()} Rankings after Three Joins", "Hard", "merge_rank(items, counts, rates)",
+        f"Inner-join all three tables on {key}. Compute total = units × rate, then return the top {k} "
+        f"by descending total with ascending {key} for ties. Include only {key}, {label}, and total.", inputs,
+        f"""
+        joined = items.merge(counts, on={key!r}).merge(rates, on={key!r})
+        joined['total'] = joined['units'] * joined['rate']
+        return joined.sort_values(['total', {key!r}], ascending=[False, True]).head({k})[[{key!r}, {label!r}, 'total']]
+        """,
+    )
+
+
+def _plot_series(rng: random.Random) -> _DSExercise:
+    theme = rng.choice(("Weekly Traffic", "Pump Flow", "Energy Demand", "Hourly Revenue"))
+    first, second = rng.choice((("Actual", "Forecast"), ("Baseline", "Trial"), ("North", "South")))
+    step = rng.randint(1, 4)
+    return _DSExercise(
+        f"{theme} Comparison ({first} and {second}, step {step})", "Basic", "compare_series(x, first, second)",
+        f"Plot first and second against x on one Axes. Use title {theme!r}, x label 'Time', and y label 'Value'. "
+        f"Label the curves {first!r} and {second!r} in that order, display the legend, and return the Axes.",
+        [[list(range(0, size * step, step)), *_matrix(rng, 2, size)] for size in _case_sizes(rng)],
+        f"""
+        ax = Figure().subplots()
+        ax.plot(x, first, label={first!r})
+        ax.plot(x, second, label={second!r})
+        ax.set(title={theme!r}, xlabel='Time', ylabel='Value')
+        ax.legend()
+        return ax
+        """, ("line_x", "legend_labels"),
+    )
+
+
+def _plot_threshold_bars(rng: random.Random) -> _DSExercise:
+    threshold = rng.randint(8, 16)
+    theme = rng.choice(("Station Output", "Store Totals", "Lab Readings"))
+    return _DSExercise(
+        f"{theme} Bars (highlight at {threshold})", "Easy", "threshold_bars(labels, values)",
+        f"Draw vertical bars for labels and values in order. Color each bar 'tab:orange' if its value "
+        f"is at least {threshold}, otherwise 'tab:blue'. Use title {theme!r} and y label 'Value'. Return the Axes.",
+        [[[f"Site {i + 1}" for i in range(size)],
+          [threshold - 1, threshold, *rng.choices(range(1, 21), k=size - 2)]] for size in _case_sizes(rng)],
+        f"""
+        ax = Figure().subplots()
+        colors = np.where(values >= {threshold}, 'tab:orange', 'tab:blue')
+        ax.bar(labels, values, color=colors)
+        ax.set(title={theme!r}, ylabel='Value')
+        return ax
+        """, ("bar_colors", "tick_labels"),
+    )
+
+
+def _plot_scatter_fit(rng: random.Random) -> _DSExercise:
+    theme = rng.choice(("Capacity Study", "Trial Results", "Production Fit"))
+    slope, noise = rng.randint(1, 5), rng.randint(1, 5)
+    inputs = []
+    for size in _case_sizes(rng):
+        x = rng.sample(range(-16, 17), size)
+        y = [slope * value + rng.randint(-noise, noise) for value in x]
+        inputs.append([x, y])
+    return _DSExercise(
+        f"{theme} Scatter and Trendline (noise ±{noise})", "Medium", "scatter_with_fit(x, y)",
+        f"Draw the observed points with scatter and overlay a degree-1 least-squares trendline evaluated "
+        f"at the sorted x values. Use title {theme!r}, x label 'Input', and y label 'Response'. Return the Axes.", inputs,
+        f"""
+        ax = Figure().subplots()
+        ax.scatter(x, y)
+        ordered = np.sort(x)
+        ax.plot(ordered, np.polyval(np.polyfit(x, y, 1), ordered))
+        ax.set(title={theme!r}, xlabel='Input', ylabel='Response')
+        return ax
+        """, ("line_x", "scatter_xy"),
+    )
+
+
+def _plot_dual_metrics(rng: random.Random) -> _DSExercise:
+    primary, secondary = rng.choice((("Throughput", "Latency"), ("Revenue", "Active Users"), ("Speed", "Temperature")))
+    divisor = rng.randint(2, 8)
+    return _DSExercise(
+        f"{primary} and {secondary} (second axis divided by {divisor})", "Hard", "dual_metrics(x, a, b)",
+        f"Plot a against x on the primary Axes and b divided by {divisor} against x on a twin y-axis. "
+        f"Use title {primary + ' and ' + secondary!r}, primary x label 'Time', primary y label {primary!r}, "
+        f"and secondary y label {secondary!r}. Return the primary Axes.",
+        [[list(range(size)), *_matrix(rng, 2, size)] for size in _case_sizes(rng)],
+        f"""
+        ax = Figure().subplots()
+        other = ax.twinx()
+        ax.plot(x, a)
+        other.plot(x, b / {divisor})
+        ax.set(title={primary + ' and ' + secondary!r}, xlabel='Time', ylabel={primary!r})
+        other.set_ylabel({secondary!r})
+        return ax
+        """, ("line_x", "subplots"),
+    )
+
+
+def _plot_normalized_signal(rng: random.Random) -> _DSExercise:
+    theme = rng.choice(("Pulse Monitor", "Pressure Signal", "Voltage Trace"))
+    lower, upper = rng.choice(((-1, 1), (0, 1), (0, 100), (1, 5)))
+    sizes = _case_sizes(rng)
+    inputs = [[_matrix(rng, 1, size)[0]] for size in sizes[:2]] + [[[rng.randint(0, 8)] * sizes[2]]]
+    return _DSExercise(
+        f"{theme} Scaled to [{lower}, {upper}]", "Medium", "normalized_overlay(values)",
+        f"Plot raw values and then their min-max rescaling into [{lower}, {upper}] against zero-based indices. "
+        f"Scale a constant signal to {lower}. Use title {theme!r}, label the curves 'Raw' and 'Scaled', "
+        "show the legend, and return the Axes.", inputs,
+        f"""
+        span = np.ptp(values)
+        scaled = {lower} + (values - values.min()) * ({upper} - {lower}) / span if span else np.full(values.shape, {lower})
+        ax = Figure().subplots()
+        ax.plot(values, label='Raw')
+        ax.plot(scaled, label='Scaled')
+        ax.set_title({theme!r})
+        ax.legend()
+        return ax
+        """, ("line_x", "legend_labels"),
+    )
+
+
+def _plot_histogram(rng: random.Random) -> _DSExercise:
+    width, bins = rng.randint(2, 5), rng.randint(3, 6)
+    start = rng.randint(-9, 0)
+    edges = list(range(start, start + width * (bins + 1), width))
+    theme = rng.choice(("Service Times", "Sample Mass", "Daily Readings"))
+    return _DSExercise(
+        f"{theme} Distribution ({bins} bins of width {width})", "Easy", "plot_distribution(values)",
+        f"Draw a count histogram with bin edges {edges}. Set the title to {theme!r}, "
+        "x label to 'Value', and y label to 'Count'. Return the Axes.",
+        [[rng.choices(range(start, edges[-1] + 1), k=size)] for size in _case_sizes(rng)],
+        f"""
+        ax = Figure().subplots()
+        ax.hist(values, bins={edges!r})
+        ax.set(title={theme!r}, xlabel='Value', ylabel='Count')
+        return ax
+        """, ("bar_positions",),
+    )
+
+
+def _scaler_transform(rng: random.Random) -> _DSExercise:
+    scale = rng.choice(("StandardScaler", "MinMaxScaler"))
+    width, low = rng.randint(2, 6), rng.randint(-5, 0)
+    high = rng.randint(1, 8)
+    estimator = f"{scale}(feature_range=({low}, {high}))" if scale == "MinMaxScaler" else f"{scale}()"
+    return _DSExercise(
+        f"{estimator} on {width} Features", "Basic", "transform_holdout(train, test)",
+        f"Fit preprocessing.{estimator} on train. Transform test with the fitted scaler and return the resulting array.",
+        [[_matrix(rng, size, width), _matrix(rng, size // 2, width)] for size in _case_sizes(rng)],
+        f"return preprocessing.{estimator}.fit(train).transform(test)",
+    )
+
+
+def _regression_inputs(rng: random.Random, width: int, *, missing: bool = False) -> list[list]:
+    inputs = []
+    for size in _case_sizes(rng):
+        train, test = _matrix(rng, size, width), _matrix(rng, size // 2 + 1, width)
+        coefficients = [rng.choice((-3, -2, -1, 1, 2, 3)) for _ in range(width)]
+        def targets(rows):
+            return [sum(a * b for a, b in zip(row, coefficients)) + rng.randint(-2, 2) for row in rows]
+        y_train, y_test = targets(train), targets(test)
+        if missing:
+            train[rng.randrange(size)][rng.randrange(width)] = None
+            test[rng.randrange(len(test))][rng.randrange(width)] = None
+        inputs.append([train, y_train, test, y_test])
+    return inputs
+
+
+def _ridge_imputed(rng: random.Random) -> _DSExercise:
+    strategy, alpha = rng.choice(("mean", "median")), rng.choice((0.25, 0.5, 1.0, 2.0, 4.0))
+    width = rng.randint(2, 5)
+    return _DSExercise(
+        f"{strategy.title()} Imputation and Ridge RMSE (alpha={alpha}, {width} features)", "Medium",
+        "imputed_ridge_rmse(train, y_train, test, y_test)",
+        f"Train a SimpleImputer with strategy {strategy!r} followed by Ridge with alpha={alpha}. "
+        "Fit both on training data only, then return the test RMSE. Missing feature entries are None.",
+        _regression_inputs(rng, width, missing=True),
+        f"""
+        from sklearn.impute import SimpleImputer
+        from sklearn.pipeline import make_pipeline
+
+        model = make_pipeline(SimpleImputer(strategy={strategy!r}), linear_model.Ridge(alpha={alpha}))
+        model.fit(np.asarray(train, dtype=float), y_train)
+        prediction = model.predict(np.asarray(test, dtype=float))
+        return np.sqrt(metrics.mean_squared_error(y_test, prediction))
+        """,
+    )
+
+
+def _regression_r2(rng: random.Random) -> _DSExercise:
+    width, alpha = rng.randint(2, 5), rng.choice((0.05, 0.1, 0.2, 0.5))
+    model = rng.choice(("LinearRegression()", f"Lasso(alpha={alpha}, max_iter=5000)"))
+    return _DSExercise(
+        f"{model} Holdout R² ({width} features)", "Easy", "regression_r2(train, y_train, test, y_test)",
+        f"Fit linear_model.{model} on the training set. Return the R² score between y_test and "
+        "the test predictions as a scalar.", _regression_inputs(rng, width),
+        f"""
+        model = linear_model.{model}.fit(train, y_train)
+        return metrics.r2_score(y_test, model.predict(test))
+        """,
+    )
+
+
+def _logistic_metric(rng: random.Random) -> _DSExercise:
+    metric = rng.choice(("accuracy", "F1"))
+    regularization = rng.choice((0.25, 0.5, 1.0, 2.0, 4.0))
+    width = rng.randint(2, 5)
+    inputs = []
+    for size in _case_sizes(rng):
+        labels = [i % 2 for i in range(size)]
+        train = [[(2 * label - 1) * rng.randint(2, 8), *features]
+                 for label, features in zip(labels, _matrix(rng, size, width - 1))]
+        test = _matrix(rng, size // 2 + 2, width)
+        target = [int(row[0] > 0) for row in test]
+        target[rng.randrange(len(target))] ^= 1
+        inputs.append([train, labels, test, target])
+    scoring = "metrics.accuracy_score(y_test, predicted)" if metric == "accuracy" else (
+        "metrics.f1_score(y_test, predicted, pos_label=1, zero_division=0)")
+    return _DSExercise(
+        f"Logistic {metric} on {width} Features (C={regularization})", "Medium",
+        "logistic_score(train, y_train, test, y_test)",
+        f"Fit LogisticRegression(C={regularization}, max_iter=500) on the training data. "
+        f"Return holdout {metric} from the predicted labels. For F1, use positive label 1 and zero on undefined scores.", inputs,
+        f"""
+        model = linear_model.LogisticRegression(C={regularization}, max_iter=500).fit(train, y_train)
+        predicted = model.predict(test)
+        return {scoring}
+        """,
+    )
+
+
+def _cluster_inertia(rng: random.Random) -> _DSExercise:
+    clusters, seed = rng.randint(2, 4), rng.randint(0, 1000)
+    gap = rng.randint(15, 25)
+    inputs = []
+    for size in _case_sizes(rng):
+        points = [[group * gap + rng.randint(-2, 2), rng.randint(-5, 5)]
+                  for group in range(clusters) for _ in range(size // 2)]
+        rng.shuffle(points)
+        inputs.append([points])
+    return _DSExercise(
+        f"KMeans Inertia and Ordered Labels (k={clusters}, seed {seed})", "Hard", "cluster_summary(points)",
+        f"Fit KMeans with n_clusters={clusters}, n_init=5, and random_state={seed}. Return a dictionary with "
+        "inertia and labels. Number the fitted clusters in increasing order of their first center coordinate, "
+        "starting at zero, and keep the labels in input point order.", inputs,
+        f"""
+        from sklearn.cluster import KMeans
+
+        model = KMeans(n_clusters={clusters}, n_init=5, random_state={seed}).fit(points)
+        labels = np.argsort(np.argsort(model.cluster_centers_[:, 0]))[model.labels_]
+        return {{'inertia': model.inertia_, 'labels': labels}}
+        """,
+    )
+
+
+def _pca_projection(rng: random.Random) -> _DSExercise:
+    width = rng.randint(3, 5)
+    components = rng.randint(1, width - 1)
+    return _DSExercise(
+        f"PCA Variance and Projection ({components} of {width} features)", "Hard", "project_with_pca(train, test)",
+        f"Fit PCA with n_components={components} and svd_solver='full' on train. Return a dictionary with "
+        "ratios (the explained variance ratios) and projected (the transformed test rows). For each component "
+        "orient the projected values so that its largest absolute loading is nonnegative, using the first loading on ties.",
+        [[_matrix(rng, size, width), _matrix(rng, size // 2, width)] for size in _case_sizes(rng)],
+        f"""
+        from sklearn.decomposition import PCA
+
+        model = PCA(n_components={components}, svd_solver='full').fit(train)
+        loadings = model.components_
+        dominant = loadings[np.arange({components}), np.abs(loadings).argmax(axis=1)]
+        signs = np.where(dominant < 0, -1, 1)
+        return {{'ratios': model.explained_variance_ratio_, 'projected': model.transform(test) * signs}}
+        """,
+    )
+
+
+_DS_BLUEPRINTS = {
+    "NumPy": (_masked_stride, _axis_scaling, _moving_windows, _pairwise_distances, _covariance_energy, _polynomial_fit),
+    "Pandas": (_table_filter, _table_groupby, _group_imputation, _rolling_table, _pivot_summary, _merge_ranking),
+    "Matplotlib": (_plot_series, _plot_threshold_bars, _plot_scatter_fit, _plot_dual_metrics,
+                   _plot_normalized_signal, _plot_histogram),
+    "Scikit-Learn": (_scaler_transform, _ridge_imputed, _regression_r2, _logistic_metric, _cluster_inertia, _pca_projection),
+}
+_DS_GENERATION_LOCK = Lock()
+
+
+def _build_ds_problem(library: str, exercise: _DSExercise, variant: str) -> dict:
+    name, parameters = exercise.signature.split("(", 1)
+    name = f"{name}_{variant}"
+    problem = _science_seed(
+        library, f"{exercise.title} · {variant.upper()}", exercise.difficulty, f"{name}({parameters}",
+        f"{exercise.description}\n\nExercise ID {variant.upper()}.",
+        [(args, None) for args in exercise.inputs], exercise.solution,
+        imports_override="import numpy as np\nfrom matplotlib.figure import Figure" if library == "Matplotlib" else "",
+    )
+    # Only execute locally authored reference templates, never imported problem code.
+    namespace: dict = {}
+    exec(compile(problem["reference_solution"], "<data science reference>", "exec"), namespace)
+    solve = namespace[name]
+    if library == "Scikit-Learn":
+        from threadpoolctl import threadpool_limits
+        limits = threadpool_limits(limits=1)
+    else:
+        limits = nullcontext()
+    with limits:
+        for case in problem["test_cases"]:
+            actual = solve(*_case_args(case))
+            if library == "Matplotlib":
+                case["expected"] = _plot_details(actual, exercise.plot_fields)
+                actual.figure.clear()
+            else:
+                case["expected"] = _native(actual)
+    return problem
+
+
+def generate_ds_problems(count: int = 10, library: str = "All") -> list[dict]:
+    """Build fresh library exercises with three reference-graded cases each."""
+    if type(count) is not int or count < 0:
+        raise ValueError("Problem count must be a nonnegative integer.")
+    if library != "All" and library not in _DS_BLUEPRINTS:
+        raise ValueError("Unknown data science library.")
+    rng = random.Random()
+    libraries = list(_DS_BLUEPRINTS) if library == "All" else [library]
+    rng.shuffle(libraries)
+    remaining = {name: [] for name in libraries}
+    problems = []
+    used = set()
+    with _DS_GENERATION_LOCK:
+        while len(problems) < count:
+            name = libraries[len(problems) % len(libraries)]
+            variant = f"{rng.getrandbits(64):016x}"
+            if variant in used:
+                continue
+            used.add(variant)
+            if not remaining[name]:
+                remaining[name] = rng.sample(_DS_BLUEPRINTS[name], len(_DS_BLUEPRINTS[name]))
+            blueprint = remaining[name].pop()
+            problems.append(_build_ds_problem(name, blueprint(rng), variant))
+    return problems
+
+
 def _text(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
@@ -540,7 +1110,8 @@ def _mbpp_problem(item: dict) -> dict:
     }
 
 
-def _insert_rows(rows: list, normalize: Callable[[dict], dict]) -> int:
+def _insert_rows(rows: list, normalize: Callable[[dict], dict], *,
+                 limit: int | None = None, unique_title: bool = False) -> int:
     """Skip invalid records independently so one bad row cannot abort a batch."""
     inserted = 0
     for index, row in enumerate(rows):
@@ -548,10 +1119,30 @@ def _insert_rows(rows: list, normalize: Callable[[dict], dict]) -> int:
             continue
         try:
             problem = normalize(row)
-            inserted += int(upsert_problem(problem))
+            inserted += int(upsert_problem(problem, unique_title=unique_title))
+            if inserted == limit:
+                break
         except (ValueError, TypeError, SyntaxError, OverflowError, RecursionError) as exc:
             _LOG.warning("Skipping invalid problem at index %d: %s", index, exc)
     return inserted
+
+
+def _mbpp_batches(offset: int, source_limit: int | None = None) -> Iterator[list]:
+    params = {"dataset": "mbpp", "config": "full", "split": "test"}
+    while source_limit is None or source_limit > 0:
+        length = min(source_limit, 100) if source_limit is not None else 100
+        params.update(offset=offset, length=length)
+        payload = _get_json(_ROWS_URL, params)
+        rows = payload.get("rows") if isinstance(payload, dict) else None
+        if not isinstance(rows, list) or not rows:
+            break
+        yield rows[:length]
+        offset += min(length, len(rows))
+        if source_limit is not None:
+            source_limit -= length
+        total = payload.get("num_rows_total")
+        if len(rows) < length or (type(total) is int and offset >= total):
+            break
 
 
 def fetch_from_huggingface_mbpp(limit: int = 20, offset: int = 0) -> int:
@@ -559,21 +1150,36 @@ def fetch_from_huggingface_mbpp(limit: int = 20, offset: int = 0) -> int:
     if type(limit) is not int or type(offset) is not int or limit <= 0 or offset < 0:
         return 0
     init_db()
-    params = {"dataset": "mbpp", "config": "full", "split": "test"}
-    inserted = 0
-    while limit > 0:
-        length = min(100, limit)
-        params.update(offset=offset, length=length)
-        payload = _get_json(_ROWS_URL, params)
-        rows = payload.get("rows") if isinstance(payload, dict) else None
-        if not isinstance(rows, list) or not rows:
-            break
-        inserted += _insert_rows(rows[:length], _mbpp_problem)
-        offset += length
-        limit -= length
-        if len(rows) < length or offset == payload.get("num_rows_total"):
-            break
-    return inserted
+    return sum(_insert_rows(rows, _mbpp_problem) for rows in _mbpp_batches(offset, limit))
+
+
+def fetch_more_problems(count: int = 10, topic: str = "All", *, offset: int = 0) -> int:
+    """Add new titles to the bank, filling a mixed batch locally if MBPP runs short."""
+    if type(count) is not int or count < 0:
+        raise ValueError("Problem count must be a nonnegative integer.")
+    if topic not in ("All", "Algorithms", "Data Science") and topic not in _DS_BLUEPRINTS:
+        raise ValueError("Unknown fetch topic.")
+    if type(offset) is not int or offset < 0:
+        raise ValueError("Source offset must be a nonnegative integer.")
+    if not count:
+        return 0
+    init_db()
+
+    algorithm_limit = count if topic == "Algorithms" else count // 2 if topic == "All" else 0
+    added = 0
+    if algorithm_limit:
+        for rows in _mbpp_batches(offset):
+            added += _insert_rows(rows, _mbpp_problem, limit=algorithm_limit - added, unique_title=True)
+            if added == algorithm_limit:
+                break
+    if topic == "Algorithms":
+        return added
+
+    library = "All" if topic in ("All", "Data Science") else topic
+    while added < count:
+        for problem in generate_ds_problems(count - added, library):
+            added += int(upsert_problem(problem, unique_title=True))
+    return added
 
 
 def _github_tests(raw: object) -> list[dict]:

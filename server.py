@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from src import database
-from src.fetcher import SEED_PROBLEMS, fetch_from_huggingface_mbpp, seed_data_science_problems, seed_initial_problems
+from src.fetcher import SEED_PROBLEMS, fetch_more_problems, seed_data_science_problems, seed_initial_problems
 from src.runner import evaluate_code
 
 
@@ -28,6 +28,7 @@ Track = Literal["All", "Algorithms", "Data Science", "NumPy", "Pandas", "Matplot
 class FetchRequest(BaseModel):
     limit: int = Field(default=10, gt=0, strict=True)
     offset: int = Field(default=0, ge=0, strict=True)
+    topic: Track = "All"
 
 
 class AssertionCase(BaseModel):
@@ -150,7 +151,7 @@ def mock_interviews() -> list[dict]:
 
 @app.post("/api/fetch")
 def fetch(body: FetchRequest) -> dict[str, int]:
-    added = fetch_from_huggingface_mbpp(limit=body.limit, offset=body.offset)
+    added = fetch_more_problems(count=body.limit, topic=body.topic, offset=body.offset)
     return {"added": added}
 
 

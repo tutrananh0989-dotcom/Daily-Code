@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from src import database
 from src.fetcher import SEED_PROBLEMS, fetch_from_huggingface_mbpp, seed_initial_problems
@@ -51,6 +51,29 @@ class SubmitRequest(BaseModel):
 
 class NoteRequest(BaseModel):
     content: str
+
+
+class MockInterviewProblem(BaseModel):
+    id: ProblemId
+    title: str = Field(min_length=1)
+    difficulty: Literal["Basic", "Easy", "Medium", "Hard"]
+    solved: bool = Field(strict=True)
+    elapsed_seconds: int = Field(ge=0, strict=True)
+
+
+class MockInterviewRequest(BaseModel):
+    duration_seconds: int = Field(ge=0, le=2**63 - 1, strict=True)
+    total_problems: int = Field(gt=0, strict=True)
+    solved_count: int = Field(ge=0, strict=True)
+    problems: list[MockInterviewProblem]
+
+    @model_validator(mode="after")
+    def validate_counts(self):
+        if self.total_problems != len(self.problems):
+            raise ValueError("Total problems must match the number of problem entries.")
+        if self.solved_count != sum(problem.solved for problem in self.problems):
+            raise ValueError("Solved count must match the number of solved problem entries.")
+        return self
 
 
 @asynccontextmanager
@@ -104,6 +127,21 @@ def daily() -> dict | None:
 def problems(difficulty: Difficulty = "All", status: Status = "All") -> list[dict]:
     # get_problem_bank is the existing two-filter version of get_all_problems.
     return database.get_problem_bank(difficulty, status)
+
+
+@app.get("/api/roadmap")
+def roadmap() -> dict:
+    return database.get_roadmap_progress()
+
+
+@app.post("/api/mock-interviews", status_code=201)
+def save_mock_interview(body: MockInterviewRequest) -> dict:
+    return database.save_mock_interview(**body.model_dump())
+
+
+@app.get("/api/mock-interviews")
+def mock_interviews() -> list[dict]:
+    return database.get_mock_interviews()
 
 
 @app.post("/api/fetch")

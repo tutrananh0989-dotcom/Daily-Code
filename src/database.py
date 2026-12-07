@@ -6,7 +6,7 @@ import json
 import re
 import sqlite3
 from contextlib import closing, contextmanager
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -54,6 +54,15 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS problem_notes (
                 problem_id INTEGER PRIMARY KEY REFERENCES problems(id) ON DELETE CASCADE,
                 notes TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS mock_interviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                completed_at TEXT NOT NULL,
+                duration_seconds INTEGER NOT NULL,
+                total_problems INTEGER NOT NULL,
+                solved_count INTEGER NOT NULL,
+                problems_json TEXT NOT NULL
             );
 
             CREATE INDEX IF NOT EXISTS idx_submission_history
@@ -142,6 +151,116 @@ def get_problem_bank(difficulty: str = "All", status: str = "All") -> list[dict]
             {**_problem_dict(row), "is_solved": bool(row["is_solved"])}
             for row in rows
         ]
+
+
+_ROADMAP_STAGES = (
+    (1, "Python Core & Strings", "Practice Python fundamentals with strings, arrays, and arithmetic."),
+    (2, "Hash Maps, Sets & Structures", "Use dictionaries, sets, stacks, queues, and linked lists to organize data."),
+    (3, "Core Algorithms", "Work through searching, sorting, recursion, and algorithms for trees and graphs."),
+    (4, "NumPy & Vectorization", "Practice array operations and vectorized approaches to data science problems."),
+)
+_ROADMAP_CATEGORY_PATTERNS = (
+    (2, re.compile(r"\b(?:hash (?:maps?|tables?)|sets?|dictionar(?:y|ies)|stacks?|queues?|linked lists?)\b")),
+    (3, re.compile(
+        r"\b(?:dynamic programming|sliding windows?|two pointers?|binary search(?:es)?|"
+        r"sort(?:ing)?|recursion|trees?|graphs?)\b"
+    )),
+    (1, re.compile(r"\b(?:strings?|arrays?|math(?:ematics)?|basics?)\b")),
+)
+
+
+def _roadmap_stage_number(category: str, difficulty: str) -> int:
+    category = re.sub(r"[\W_]+", " ", category.casefold()).strip()
+    if category.startswith("data science"):
+        return 4
+    # Specific topics take precedence over general topics in combined categories.
+    for stage_number, pattern in _ROADMAP_CATEGORY_PATTERNS:
+        if pattern.search(category):
+            return stage_number
+    return 3 if difficulty in ("Medium", "Hard") else 1
+
+
+def get_roadmap_progress() -> dict:
+    """Group problems by study stage and recommend the first unsolved exercise."""
+    groups: dict[int, list[dict]] = {number: [] for number, _, _ in _ROADMAP_STAGES}
+    with _connection() as db:
+        rows = db.execute("""
+            WITH solved AS (
+                SELECT DISTINCT problem_id FROM submissions WHERE passed = 1
+            )
+            SELECT p.id, p.title, p.difficulty, p.category, s.problem_id IS NOT NULL AS is_solved
+            FROM problems AS p
+            LEFT JOIN solved AS s ON s.problem_id = p.id
+            ORDER BY CASE p.difficulty
+                WHEN 'Basic' THEN 1 WHEN 'Easy' THEN 2 WHEN 'Medium' THEN 3 WHEN 'Hard' THEN 4
+            END, p.id
+        """)
+        for row in rows:
+            problem = dict(row)
+            problem["is_solved"] = bool(row["is_solved"])
+            groups[_roadmap_stage_number(problem["category"], problem["difficulty"])].append(problem)
+
+    stages = []
+    active_stage_number = None
+    recommended_problem = None
+    for number, title, description in _ROADMAP_STAGES:
+        problems = groups[number]
+        total = len(problems)
+        solved_count = sum(problem["is_solved"] for problem in problems)
+        next_problem = next((problem for problem in problems if not problem["is_solved"]), None)
+        status = "upcoming"
+        if total and solved_count == total:
+            status = "completed"
+        elif next_problem is not None and active_stage_number is None:
+            active_stage_number = number
+            recommended_problem = next_problem
+            status = "in_progress"
+        stages.append({
+            "stage_number": number,
+            "title": title,
+            "description": description,
+            "solved_count": solved_count,
+            "total_count": total,
+            "percent": solved_count * 100 // total if total else 0,
+            "status": status,
+            "next_problem": next_problem,
+            "problems": problems,
+        })
+    return {
+        "stages": stages,
+        "active_stage_number": active_stage_number,
+        "recommended_problem": recommended_problem,
+    }
+
+
+def save_mock_interview(
+    duration_seconds: int, total_problems: int, solved_count: int, problems: list[dict]
+) -> dict:
+    completed_at = datetime.now(timezone.utc).isoformat()
+    with _connection() as db:
+        cursor = db.execute("""
+            INSERT INTO mock_interviews (completed_at, duration_seconds, total_problems, solved_count, problems_json)
+            VALUES (?, ?, ?, ?, ?)
+        """, (completed_at, duration_seconds, total_problems, solved_count, json.dumps(problems)))
+        return {
+            "id": cursor.lastrowid,
+            "completed_at": completed_at,
+            "duration_seconds": duration_seconds,
+            "total_problems": total_problems,
+            "solved_count": solved_count,
+            "problems": problems,
+        }
+
+
+def get_mock_interviews(limit: int = 20) -> list[dict]:
+    with _connection() as db:
+        rows = db.execute("SELECT * FROM mock_interviews ORDER BY id DESC LIMIT ?", (limit,))
+        records = []
+        for row in rows:
+            record = dict(row)
+            record["problems"] = json.loads(record.pop("problems_json"))
+            records.append(record)
+        return records
 
 
 def get_problem_notes(problem_id: int) -> str:

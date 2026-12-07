@@ -136,6 +136,8 @@
     .case[open] summary, .attempt[open] summary { border-bottom: 1px solid var(--line); }
     .attempt time { margin-left: 8px; color: var(--dim); font-size: 11px; }
     .attempt pre, .case > pre { padding: 12px; font-size: 12px; }
+    .solution-actions { justify-content: flex-end; margin-bottom: 8px; }
+    .solution-code { padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--well); font: 12px/1.65 var(--mono); white-space: pre; overflow: auto; tab-size: 4; }
     .stdout { font: 12px/1.7 var(--mono); color: #dadeda; }
     .note { display: block; width: 100%; min-height: 200px; padding: 13px; resize: vertical; background: var(--well); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; line-height: 1.65; }
     .note-actions { margin-top: 12px; flex-wrap: wrap; }
@@ -154,6 +156,31 @@
     .mastery-row { display: block; margin-top: 9px; overflow-wrap: anywhere; }
     .mastery-row small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .mastery-row progress { display: block; width: 100%; height: 8px; margin-top: 4px; }
+    #roadmap { width: min(650px, calc(100% - 24px)); max-height: 88dvh; margin: auto; padding: clamp(14px, 4vw, 24px); border-radius: 14px; overflow: auto; }
+    #roadmap h2 { font-size: 22px; font-weight: 650; }
+    #roadmap-status:not(:empty), #roadmap-problem-status:not(:empty) { margin-top: 10px; }
+    .roadmap-continue { margin-top: 14px; padding: 14px; border: 1px solid #57442d; border-radius: 9px; background: #2b241c; }
+    .roadmap-continue .section-title { color: var(--gold); margin-bottom: 4px; }
+    .roadmap-continue .button { max-width: 100%; margin-top: 10px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+    .roadmap-track { list-style: none; padding: 0; margin: 18px 0 0; }
+    .roadmap-stage { position: relative; padding: 0 0 17px 38px; }
+    .roadmap-stage:not(:last-child)::before { content: ""; position: absolute; top: 14px; bottom: -14px; left: 13px; width: 1px; background: var(--line); }
+    .roadmap-stage:last-child { padding-bottom: 0; }
+    .roadmap-step { display: grid; place-items: center; position: absolute; top: 0; left: 0; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; background: var(--well); color: var(--muted); }
+    .roadmap-stage-card { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--well); }
+    .roadmap-heading { flex-wrap: wrap; gap: 6px 10px; }
+    .roadmap-heading h3 { font-size: 14px; font-weight: 650; }
+    .roadmap-stage[aria-current="step"] .roadmap-stage-card { border-color: #57442d; }
+    .roadmap-stage[aria-current="step"] .roadmap-step, .roadmap-active, .roadmap-next { color: var(--gold); border-color: #57442d; background: #332c23; }
+    .roadmap-stage[data-status="completed"] .roadmap-step, .roadmap-completed { color: var(--green); border-color: #314c3c; background: #20372b; }
+    .roadmap-progress { margin: 8px 0 4px; color: var(--muted); font-size: 11px; }
+    .roadmap-stage progress { display: block; width: 100%; height: 7px; accent-color: var(--gold); }
+    .roadmap-stage[data-status="completed"] progress { accent-color: var(--green); }
+    .roadmap-stage summary { padding: 7px 2px 2px; color: var(--muted); }
+    .roadmap-stage details .hint { padding-top: 5px; }
+    .roadmap-problem-list { list-style: none; padding: 0; margin: 0; }
+    .roadmap-problem-list .drawer-row { gap: 6px; padding: 8px 4px; flex-wrap: wrap; }
+    .roadmap-problem-list .drawer-row .grow { flex: 1 1 92px; }
     .drawer { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(455px,100%); max-width: 100%; border-width: 0 0 0 1px; }
     .drawer[open] { display: flex; flex-direction: column; animation: slide .18s ease-out; }
     @keyframes slide { from { transform: translateX(26px); opacity: .6; } to { transform: none; opacity: 1; } }
@@ -173,10 +200,28 @@
     .drawer-row .pill { font-size: 10px; }
     .confirm { width: min(385px,calc(100% - 30px)); margin: auto; border-radius: 12px; padding: 22px; }
     .confirm p { margin: 10px 0 18px; color: var(--muted); }
+    .interview-banner { position: sticky; top: 0; z-index: 2; flex-wrap: wrap; padding: 9px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+    .interview-clock { color: var(--gold); font: 600 18px var(--mono); }
+    .interview-switcher { flex-wrap: wrap; }
+    .interview-dialog { width: min(440px, calc(100% - 30px)); }
+    .interview-dialog .dialog-actions { justify-content: flex-end; }
+    .interview-scores { list-style: none; padding: 0; margin: 0 0 18px; }
+    .interview-scores li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+    .interview-scores span { display: block; }
+    .interview-history { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .interview-history-list { max-height: 240px; overflow: auto; list-style: none; margin: 0; padding: 0 4px; }
+    .interview-history-entry { padding: 10px 0; border-top: 1px solid var(--dim-line); }
+    .interview-history-entry:first-child { border-top: 0; }
+    .interview-history-meta, .interview-history-problems { flex-wrap: wrap; }
+    .interview-history-problems { margin-top: 7px; }
+    .interview-history-problems .pill { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+    .interview-history-problems .pill:hover { border-color: var(--gold); color: var(--ink); }
+    #tab-notes:disabled, #tab-solution:disabled { opacity: .48; color: var(--dim); }
     .toast { position: fixed; z-index: 5; bottom: 22px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 30px); padding: 9px 14px; background: #30312f; color: var(--ink); border: 1px solid #51514b; border-radius: 7px; box-shadow: 0 6px 25px #0005; font-size: 12px; }
     .spin { animation: spin .85s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
     @media (max-width: 1100px) {
-      .top-inner { gap: 11px; } .nav-actions { padding-left: 10px; gap: 2px; }
+      .top-inner { gap: 11px; flex-wrap: wrap; }
+      .nav-actions { order: 3; width: 100%; flex-wrap: wrap; border: 0; padding: 0; gap: 2px; }
       .tabs { gap: 14px; padding: 0 16px; } .body, .problem-head { padding-left: 20px; padding-right: 20px; }
     }
     @media (max-width: 890px) {
@@ -194,6 +239,8 @@
       .metrics { gap: 4px; } .metric { padding: 4px 5px; gap: 3px; font-size: 10px; }
       .nav-actions { gap: 2px; } .nav-actions .button { font-size: 11px; padding: 6px; gap: 4px; }
       .nav-actions .icon { width: 14px; } .tabs { gap: 12px; } .tab { font-size: 11px; }
+      .problem > .tabs { flex-wrap: wrap; gap: 0 10px; padding-inline: 12px; }
+      .problem > .tabs .icon { display: none; }
       .date { display: none; } .console .toolbar { padding: 0 10px; } .toolbar .row { gap: 5px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -607,6 +654,8 @@
   <i data-icon="book"></i>Resources
 </button>
         <button id="bank" class="button ghost" aria-haspopup="dialog" aria-controls="drawer"><i data-icon="bank"></i>Problems</button>
+        <button id="open-roadmap" class="button ghost" aria-haspopup="dialog" aria-controls="roadmap">Roadmap</button>
+        <button id="mock-interview" class="button ghost" aria-haspopup="dialog" aria-controls="interview-setup">Mock Interview</button>
         <button id="fetch" class="button outline"><i data-icon="plus"></i><span>Fetch +10 Problems</span></button>
       </nav>
       <div class="metrics tabular-nums" aria-live="polite" aria-label="Practice statistics">
@@ -621,6 +670,14 @@
       <div class="crumbs"><i data-icon="layout"></i><span>Workspace</span><span class="slash">/</span><strong id="context">Daily Challenge</strong></div>
       <time class="date" id="today"></time>
     </div>
+    <section id="interview-banner" class="row spaced interview-banner" aria-label="Mock Interview" hidden>
+      <div class="row"><strong>Mock Interview</strong><span id="interview-clock" class="interview-clock" role="timer" aria-label="Time remaining">45:00</span></div>
+      <div class="row interview-switcher" role="group" aria-label="Interview problems">
+        <button id="interview-first" type="button" class="button ghost outline small" aria-pressed="true">Problem 1</button>
+        <button id="interview-second" type="button" class="button ghost outline small" aria-pressed="false">Problem 2</button>
+      </div>
+      <button id="interview-end" type="button" class="button outline small">End Interview</button>
+    </section>
     <div class="workspace">
       <section class="panel problem" aria-labelledby="problem-title">
         <header class="problem-head">
@@ -641,6 +698,7 @@
           <button class="tab" id="tab-description" role="tab" aria-selected="true" aria-controls="description"><i data-icon="book"></i>Description</button>
           <button class="tab" id="tab-notes" role="tab" aria-selected="false" tabindex="-1" aria-controls="notes"><i data-icon="note"></i>Personal Notes</button>
           <button class="tab" id="tab-history" role="tab" aria-selected="false" tabindex="-1" aria-controls="history"><i data-icon="history"></i>Submissions</button>
+          <button class="tab" id="tab-solution" role="tab" aria-selected="false" tabindex="-1" aria-controls="solution"><i data-icon="code"></i>Solution</button>
         </div>
         <section class="body" role="tabpanel" id="description" aria-labelledby="tab-description" tabindex="0">
           <div id="statement" hidden>
@@ -660,6 +718,14 @@
         </section>
         <section class="body" role="tabpanel" id="history" aria-labelledby="tab-history" tabindex="0" hidden>
           <h2 class="section-title">Submission history</h2><div id="attempts"></div>
+        </section>
+        <section class="body" role="tabpanel" id="solution" aria-labelledby="tab-solution" tabindex="0" hidden>
+          <p id="solution-empty" class="hint">No reference solution available for this problem.</p>
+          <button id="reveal-solution" type="button" class="button outline" aria-controls="reference-solution" hidden>Reveal Reference Solution</button>
+          <div id="reference-solution" hidden>
+            <div class="row solution-actions"><button id="copy-solution" type="button" class="button outline small" aria-label="Copy reference solution">Copy</button></div>
+            <pre class="solution-code" tabindex="0" aria-label="Reference solution code"><code id="solution-code"></code></pre>
+          </div>
         </section>
       </section>
 
@@ -707,6 +773,27 @@
     </div>
   </main>
 
+  <dialog id="interview-setup" class="overlay confirm interview-dialog" aria-labelledby="interview-setup-title">
+    <h2 id="interview-setup-title">Mock Interview</h2>
+    <p>Solve two problems in 45 minutes. Personal Notes, Solution, and Resources are locked during the interview.</p>
+    <p id="interview-setup-status" class="hint" role="status" hidden></p>
+    <div class="row dialog-actions">
+      <form method="dialog"><button class="button outline">Cancel</button></form>
+      <button id="interview-start" type="button" class="button primary" autofocus>Start Interview</button>
+    </div>
+    <section class="interview-history" aria-labelledby="interview-history-title">
+      <h3 id="interview-history-title" class="section-title">Past Mock Interviews</h3>
+      <div id="interview-history-status" role="status"></div>
+      <ul id="interview-history-list" class="interview-history-list"></ul>
+    </section>
+  </dialog>
+  <dialog id="interview-summary" class="overlay confirm interview-dialog" aria-labelledby="interview-summary-title">
+    <h2 id="interview-summary-title">Interview Summary</h2>
+    <p><strong id="interview-result"></strong> · <span id="interview-solved"></span></p>
+    <ol id="interview-scores" class="interview-scores" aria-label="Time spent on each problem"></ol>
+    <p id="interview-save-status" class="hint" role="status"></p>
+    <form method="dialog" class="row dialog-actions"><button class="button primary" autofocus>Done</button></form>
+  </dialog>
   <dialog id="drawer" class="overlay drawer" aria-labelledby="drawer-title">
     <div class="row spaced drawer-head">
       <h2 id="drawer-title">Problem bank</h2>
@@ -720,6 +807,22 @@
       </div>
     </div>
     <div class="bank-body"><p class="hint" id="bank-count" role="status"></p><div id="bank-list"></div></div>
+  </dialog>
+  <dialog id="roadmap" class="overlay" aria-labelledby="roadmap-title">
+    <header class="row spaced">
+      <h2 id="roadmap-title">Structured Study Roadmap</h2>
+      <form method="dialog"><button class="button ghost" aria-label="Close roadmap" autofocus><i data-icon="close"></i></button></form>
+    </header>
+    <div id="roadmap-status" role="status"></div>
+    <div id="roadmap-content" hidden>
+      <section class="roadmap-continue" aria-labelledby="roadmap-continue-title">
+        <h3 id="roadmap-continue-title" class="section-title">Continue Learning</h3>
+        <p id="roadmap-next-stage"></p>
+        <button id="roadmap-next-problem" class="button primary" type="button" hidden></button>
+      </section>
+      <p id="roadmap-problem-status" class="hint" role="status"></p>
+      <ol id="roadmap-track" class="roadmap-track" aria-label="Study stages"></ol>
+    </div>
   </dialog>
   <dialog id="analytics" class="overlay" aria-labelledby="analytics-title">
     <header class="row spaced">
@@ -900,6 +1003,7 @@
       // Each open problem owns its draft, editor model, notes and last grading report.
       const sessions = new Map();
       let current = null;
+      let solutionRevealed = false;
       let editor = null;
       let selectionVersion = 0;
       let statsVersion = 0;
@@ -915,11 +1019,12 @@
           session = {
             code: readLocal(draftKey(problem)) ?? problem.starter_code, model: null, view: null,
             note: { saved: null, draft: "", loading: false, saving: false, error: "" },
-            historyVersion: 0, busy: "", report: null, runError: "", lastAction: ""
+            historyVersion: 0, busy: "", report: null, runError: "", lastAction: "", isSolved: false
           };
           sessions.set(problem.id, session);
         }
         session.problem = problem;
+        if (problem.is_solved) session.isSolved = true;
         return session;
       }
 
@@ -945,6 +1050,7 @@
       function selectTab(id) {
         const panel = $(id);
         const tab = $(panel.getAttribute("aria-labelledby"));
+        if (tab.disabled) return;
         for (const item of tab.parentElement.querySelectorAll('[role="tab"]')) {
           const active = item === tab;
           item.setAttribute("aria-selected", String(active));
@@ -956,15 +1062,17 @@
       }
       for (const tabs of document.querySelectorAll('[role="tablist"]')) {
         const buttons = [...tabs.querySelectorAll('[role="tab"]')];
-        buttons.forEach((button, index) => {
+        buttons.forEach(button => {
           button.onclick = () => selectTab(button.getAttribute("aria-controls"));
           button.onkeydown = event => {
-            const next = { ArrowRight: (index + 1) % buttons.length,
-              ArrowLeft: (index + buttons.length - 1) % buttons.length, Home: 0, End: buttons.length - 1 }[event.key];
+            const available = buttons.filter(tab => !tab.disabled);
+            const index = available.indexOf(button);
+            const next = { ArrowRight: (index + 1) % available.length,
+              ArrowLeft: (index + available.length - 1) % available.length, Home: 0, End: available.length - 1 }[event.key];
             if (next === undefined) return;
             event.preventDefault();
-            buttons[next].focus();
-            buttons[next].click();
+            available[next].focus();
+            available[next].click();
           };
         });
       }
@@ -1534,7 +1642,7 @@ function renderQuickReferences(problem) {
 }
       function renderProblem(message) {
   const p = current?.problem;
-  renderQuickReferences(p);
+  renderQuickReferences(interview ? null : p);
         $("statement").hidden = !p;
         $("tags").hidden = !p;
         $("problem-message").hidden = !!p;
@@ -1613,17 +1721,248 @@ $("focus-toggle").onclick = () => {
   else pauseFocus();
 };
 $("focus-reset").onclick = () => resetFocus(current?.problem);
+
+      const interviewDuration = 45 * 60 * 1000;
+      const interviewSwitchers = [$("interview-first"), $("interview-second")];
+      const interviewControls = ["daily", "bank", "open-roadmap", "mock-interview", "open-resources", "tab-notes", "tab-solution"];
+      let interview = null;
+      let interviewSetupVersion = 0;
+      let interviewHistoryVersion = 0;
+      let interviewSaveVersion = 0;
+
+      async function openInterviewHistoryProblem(id) {
+        const dialog = $("interview-setup");
+        const status = $("interview-setup-status");
+        const version = ++interviewSetupVersion;
+        status.textContent = "Opening problem…";
+        status.hidden = false;
+        try {
+          const problems = await api("problems");
+          if (version !== interviewSetupVersion || !dialog.open) return;
+          const problem = problems.find(problem => problem.id === id);
+          if (!problem) throw new Error("This problem is no longer in the problem bank.");
+          dialog.close();
+          openProblem(problem, false);
+          $("tab-description").focus();
+        } catch (error) {
+          if (version === interviewSetupVersion && dialog.open) status.textContent = error.message;
+        }
+      }
+
+      function interviewHistoryEntry(record) {
+        const item = el("li", "interview-history-entry");
+        const metadata = el("div", "row interview-history-meta");
+        const date = el("time", "hint", dateFormat.format(new Date(record.completed_at)));
+        date.dateTime = record.completed_at;
+        metadata.append(date, el("span", "pill", `${record.solved_count}/${record.total_problems} Solved`),
+          el("span", "hint mono", focusTime(record.duration_seconds)));
+        const problems = el("div", "row interview-history-problems");
+        for (const problem of record.problems) {
+          const pill = el("button", "pill", problem.title);
+          const result = problem.solved ? "Solved" : "Unsolved";
+          pill.title = `${problem.difficulty} · ${result} · ${focusTime(problem.elapsed_seconds)} spent`;
+          pill.setAttribute("aria-label", `Open ${problem.title}, ${problem.difficulty}, ${result}`);
+          pill.onclick = () => {
+            if (!$("interview-start").disabled) openInterviewHistoryProblem(problem.id);
+          };
+          problems.append(pill);
+        }
+        item.append(metadata, problems);
+        return item;
+      }
+
+      async function loadInterviewHistory() {
+        const version = ++interviewHistoryVersion;
+        const dialog = $("interview-setup");
+        const status = $("interview-history-status");
+        const list = $("interview-history-list");
+        status.replaceChildren(el("p", "hint", "Loading past interviews…"));
+        list.replaceChildren();
+        try {
+          const records = await api("mock-interviews");
+          if (version !== interviewHistoryVersion || !dialog.open) return;
+          list.replaceChildren(...records.map(interviewHistoryEntry));
+          status.replaceChildren(...(records.length ? [] : [el("p", "hint", "No past mock interviews yet.")]));
+        } catch (error) {
+          if (version === interviewHistoryVersion && dialog.open) retryMessage(status, error.message, loadInterviewHistory);
+        }
+      }
+
+      async function saveInterviewSummary(summary) {
+        const version = ++interviewSaveVersion;
+        const status = $("interview-save-status");
+        status.textContent = "Saving interview…";
+        try {
+          await api("mock-interviews", summary);
+          if (version === interviewSaveVersion) status.textContent = "Interview saved.";
+          if ($("interview-setup").open) loadInterviewHistory();
+        } catch {
+          const message = "Could not save this interview to history.";
+          if (version === interviewSaveVersion) status.textContent = message;
+          if (version !== interviewSaveVersion || !$("interview-summary").open) toast(message);
+        }
+      }
+
+      function pickInterviewProblems(problems) {
+        const unsolved = problems.filter(problem => !problem.is_solved);
+        const pick = pool => pool[Math.floor(Math.random() * pool.length)];
+        const chosen = [pick(unsolved.filter(p => p.difficulty === "Easy")),
+          pick(unsolved.filter(p => p.difficulty === "Medium"))].filter(Boolean);
+        while (chosen.length < 2) {
+          const remaining = pool => pool.filter(problem => !chosen.includes(problem));
+          const next = pick(remaining(unsolved)) ?? pick(remaining(problems));
+          if (!next) break;
+          chosen.push(next);
+        }
+        return chosen;
+      }
+
+      function interviewEntryTime(entry, now) {
+        return entry.elapsed + (entry.enteredAt === null ? 0 : Math.max(0, now - entry.enteredAt));
+      }
+
+      function stopInterviewEntry(entry, now) {
+        entry.elapsed = interviewEntryTime(entry, now);
+        entry.enteredAt = null;
+      }
+
+      function finishInterview(status, now = Date.now()) {
+        if (!interview) return;
+        const { entries, index, deadline, interval } = interview;
+        const endedAt = Math.min(now, deadline);
+        stopInterviewEntry(entries[index], endedAt);
+        const problems = entries.map(({ problem, solved, elapsed }) => ({
+          id: problem.id, title: problem.title, difficulty: problem.difficulty, solved,
+          elapsed_seconds: Math.floor(elapsed / 1000)
+        }));
+        const summary = {
+          duration_seconds: Math.floor(Math.max(0, endedAt - (deadline - interviewDuration)) / 1000),
+          total_problems: problems.length,
+          solved_count: problems.filter(problem => problem.solved).length,
+          problems
+        };
+        clearInterval(interval);
+        interview = null;
+        for (const id of interviewControls) $(id).disabled = false;
+        $("interview-banner").hidden = true;
+        $("context").textContent = "Problem bank";
+        $("bank").classList.add("active");
+        resetFocus(current?.problem);
+        renderQuickReferences(current?.problem);
+
+        $("interview-result").textContent = status;
+        $("interview-solved").textContent = `${summary.solved_count} of ${summary.total_problems} solved`;
+        $("interview-scores").replaceChildren(...problems.map((problem, i) => {
+          const item = el("li");
+          const time = focusTime(problem.elapsed_seconds);
+          item.append(el("strong", "", `Problem ${i + 1} · ${problem.title}`),
+            el("span", problem.solved ? "green mono" : "muted mono", `${problem.solved ? "Solved" : "Unsolved"} · ${time} spent`));
+          return item;
+        }));
+        $("interview-summary").showModal();
+        saveInterviewSummary(summary);
+      }
+
+      function tickInterview() {
+        if (!interview) return;
+        const remaining = interview.deadline - Date.now();
+        if (remaining <= 0) {
+          finishInterview("Time expired");
+          return;
+        }
+        const clock = $("interview-clock");
+        const display = focusTime(Math.ceil(remaining / 1000));
+        if (clock.textContent !== display) clock.textContent = display;
+      }
+
+      function switchInterviewProblem(index) {
+        tickInterview();
+        if (!interview) return;
+        const now = Date.now();
+        stopInterviewEntry(interview.entries[interview.index], now);
+        interview.index = index;
+        const entry = interview.entries[index];
+        if (!entry.solved) entry.enteredAt = now;
+        interviewSwitchers.forEach((button, i) => {
+          button.setAttribute("aria-pressed", String(i === index));
+          button.classList.toggle("active", i === index);
+        });
+        if (current?.problem !== entry.problem) openProblem(entry.problem, false);
+      }
+
+      function recordInterviewPass(attemptInterview, entry) {
+        if (!entry || attemptInterview !== interview) return;
+        const now = Date.now();
+        if (now >= interview.deadline) {
+          finishInterview("Time expired", now);
+          return;
+        }
+        stopInterviewEntry(entry, now);
+        entry.solved = true;
+        if (interview.entries.every(item => item.solved)) finishInterview("Completed", now);
+      }
+
+      $("mock-interview").onclick = () => {
+        interviewSetupVersion += 1;
+        $("interview-setup-status").hidden = true;
+        $("interview-start").disabled = false;
+        $("interview-setup").showModal();
+        loadInterviewHistory();
+      };
+      $("interview-start").onclick = async () => {
+        const setup = $("interview-setup");
+        const status = $("interview-setup-status");
+        const start = $("interview-start");
+        const version = ++interviewSetupVersion;
+        start.disabled = true;
+        status.textContent = "Choosing problems…";
+        status.hidden = false;
+        try {
+          const problems = pickInterviewProblems(await api("problems"));
+          if (version !== interviewSetupVersion || !setup.open) return;
+          if (problems.length !== 2) {
+            status.textContent = "At least two problems are needed to start an interview.";
+            return;
+          }
+          setup.close();
+          for (const id of interviewControls) $(id).disabled = true;
+          interview = {
+            entries: problems.map(problem => ({ problem, elapsed: 0, enteredAt: null, solved: false })),
+            index: 0, deadline: Date.now() + interviewDuration, interval: setInterval(tickInterview, 250)
+          };
+          $("interview-banner").hidden = false;
+          switchInterviewProblem(0);
+          interviewSwitchers[0].focus();
+        } catch (error) {
+          if (version === interviewSetupVersion && setup.open) status.textContent = error.message;
+        } finally {
+          if (version === interviewSetupVersion) start.disabled = false;
+        }
+      };
+      interviewSwitchers.forEach((button, index) => { button.onclick = () => switchInterviewProblem(index); });
+      $("interview-end").onclick = () => {
+        tickInterview();
+        finishInterview("Ended early");
+      };
+      $("interview-summary").onclose = () => $("mock-interview").focus();
+
       function openProblem(problem, daily, message) {
+        if (interview && problem !== interview.entries[interview.index].problem) return;
         ++selectionVersion;
         if (editor && current) current.view = editor.saveViewState();
+        if (current?.problem.id !== problem?.id) solutionRevealed = false;
         current = problem ? sessionFor(problem) : null;
-        resetFocus(problem);
+        resetFocus(interview ? null : problem);
         $("daily").classList.toggle("active", daily);
-        $("bank").classList.toggle("active", !daily);
-        $("context").textContent = daily ? "Daily Challenge" : "Problem bank";
+        $("bank").classList.toggle("active", !daily && !interview);
+        $("context").textContent = interview ? "Mock Interview" : daily ? "Daily Challenge" : "Problem bank";
         renderProblem(message);
         syncEditor();
         selectTab("description");
+        renderSolution();
+        if (current && problem.is_solved == null && !current.isSolved && problem.reference_solution?.trim()) {
+          checkSolutionStatus(current);
+        }
         selectTab("results");
         renderConsole();
       }
@@ -1855,6 +2194,41 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
         } catch (error) { if (stillCurrent()) retryMessage(target, error.message, loadHistory); }
       }
 
+      function renderSolution() {
+        const code = current?.problem.reference_solution;
+        const available = !!code?.trim();
+        const visible = available && (solutionRevealed || current.isSolved);
+        const reveal = $("reveal-solution");
+        const moveFocus = visible && document.activeElement === reveal;
+        $("solution-empty").hidden = available;
+        reveal.hidden = !available || visible;
+        $("solution-code").textContent = visible ? code : "";
+        $("reference-solution").hidden = !visible;
+        if (moveFocus) $("copy-solution").focus();
+      }
+
+      async function checkSolutionStatus(session) {
+        try {
+          const attempts = await api(problemPath(session, "history"));
+          if (attempts.some(attempt => attempt.passed)) {
+            session.isSolved = true;
+            if (current === session) renderSolution();
+          }
+        } catch { /* The reveal button remains available when history cannot load. */ }
+      }
+
+      $("reveal-solution").onclick = () => {
+        solutionRevealed = true;
+        renderSolution();
+      };
+      $("copy-solution").onclick = async () => {
+        if ($("reference-solution").hidden) return;
+        try {
+          await navigator.clipboard.writeText($("solution-code").textContent);
+          toast("Reference solution copied.");
+        } catch { toast("Could not copy the reference solution. Select the code to copy it manually."); }
+      };
+
       function emptyState(symbol, title, message) {
         const box = el("div", "empty-state");
         const badge = el("span", "empty-icon");
@@ -1931,6 +2305,9 @@ if (sample) {
       }
 
       async function evaluate(action) {
+        const attemptInterview = interview;
+        tickInterview();
+        if (attemptInterview && !interview) return;
         const session = current;
         if (!session || session.busy || !session.code.trim()) return;
         const sample = action === "sample";
@@ -1939,6 +2316,7 @@ if (sample) {
         if (sample && !cases.length) return;
         const submittedAt = focusElapsed();
         const submittedVersion = focusVersion;
+        const interviewEntry = attemptInterview?.entries[attemptInterview.index];
         session.busy = action;
         session.runError = "";
         session.report = null;
@@ -1950,9 +2328,14 @@ if (sample) {
             : await api("submit", { problem_id: p.id, code: session.code });
           session.lastAction = action;
           if (action === "submit" && session.report.all_passed === true) {
-  session.report.solveTime = focusTime(Math.floor(submittedAt / 1000));
-  if (submittedVersion === focusVersion) pauseFocus(submittedAt);
-}
+            session.isSolved = true;
+            if (current === session) renderSolution();
+            recordInterviewPass(attemptInterview, interviewEntry);
+            const elapsed = interviewEntry?.elapsed ?? submittedAt;
+            session.report.solveTime = focusTime(Math.floor(elapsed / 1000));
+            if (submittedVersion === focusVersion) pauseFocus(submittedAt);
+            loadRoadmap();
+          }
           if (!sample) {
             refreshStats();
             if ($("drawer").open) loadBank();
@@ -2025,6 +2408,124 @@ if (sample) {
       $("search").oninput = () => { if (bankLoaded) renderBank(); };
       $("difficulty-filter").onchange = loadBank;
       $("status-filter").onchange = loadBank;
+
+      const roadmapStatuses = {
+        completed: ["Completed", "roadmap-completed"],
+        in_progress: ["In Progress", "roadmap-active"],
+        upcoming: ["Up Next", ""]
+      };
+      let roadmapData = null;
+      let roadmapVersion = 0;
+      let roadmapNavigationVersion = 0;
+
+      async function openRoadmapProblem(problem) {
+        const dialog = $("roadmap");
+        if (!dialog.open || interview) return;
+        const version = ++roadmapNavigationVersion;
+        const status = $("roadmap-problem-status");
+        status.textContent = "Opening problem…";
+        try {
+          const problems = await api("problems?difficulty=" + encodeURIComponent(problem.difficulty));
+          if (version !== roadmapNavigationVersion || !dialog.open || interview) return;
+          const selected = problems.find(item => item.id === problem.id);
+          if (!selected) throw new Error("This problem is no longer in the problem bank.");
+          dialog.close();
+          openProblem(selected, false);
+          $("tab-description").focus();
+        } catch (error) {
+          if (version === roadmapNavigationVersion && dialog.open) status.textContent = error.message;
+        }
+      }
+
+      function roadmapStage(stage, recommendedId, expanded) {
+        const item = el("li", "roadmap-stage");
+        item.dataset.status = stage.status;
+        if (stage.status === "in_progress") item.setAttribute("aria-current", "step");
+        const step = el("span", "roadmap-step mono", stage.stage_number);
+        step.setAttribute("aria-hidden", "true");
+        const card = el("div", "roadmap-stage-card");
+        const heading = el("div", "row spaced roadmap-heading");
+        const [label, badgeClass] = roadmapStatuses[stage.status];
+        heading.append(el("h3", "", stage.title), el("span", "pill " + badgeClass, label));
+        const counts = el("p", "row spaced roadmap-progress mono");
+        counts.append(el("span", "", `${stage.solved_count} / ${stage.total_count} solved`),
+          el("span", "", `${stage.percent}%`));
+        const bar = el("progress");
+        bar.max = stage.total_count || 1;
+        bar.value = stage.solved_count;
+        bar.setAttribute("aria-label", stage.title + " progress");
+
+        const details = el("details");
+        details.dataset.stage = stage.stage_number;
+        details.open = expanded;
+        details.append(el("summary", "", "Problems"));
+        if (!stage.problems.length) {
+          details.append(el("p", "hint", "No problems in this stage yet."));
+        } else {
+          const list = el("ul", "roadmap-problem-list");
+          for (const problem of stage.problems) {
+            const entry = el("li");
+            const button = el("button", "drawer-row");
+            button.type = "button";
+            const level = el("span", "pill level", problem.difficulty);
+            level.dataset.level = problem.difficulty;
+            const isNext = problem.id === recommendedId;
+            const state = isNext ? "Next recommended problem" : problem.is_solved ? "Solved" : "Unsolved";
+            button.setAttribute("aria-label", `${problem.title}, ${problem.difficulty}, ${state}`);
+            button.append(icon(problem.is_solved ? "check" : "file", problem.is_solved ? "green" : "muted"),
+              el("strong", "grow", problem.title), level);
+            if (isNext) button.append(el("span", "pill roadmap-next", "Next"));
+            button.onclick = () => openRoadmapProblem(problem);
+            entry.append(button);
+            list.append(entry);
+          }
+          details.append(list);
+        }
+        card.append(heading, el("p", "hint", stage.description), counts, bar, details);
+        item.append(step, card);
+        return item;
+      }
+
+      function renderRoadmap(data) {
+        const track = $("roadmap-track");
+        const expanded = new Set([...track.querySelectorAll("details[open]")].map(item => Number(item.dataset.stage)));
+        const { stages, recommended_problem: next } = data;
+        const active = stages.find(stage => stage.stage_number === data.active_stage_number);
+        $("roadmap-next-stage").textContent = active ? `Stage ${active.stage_number} · ${active.title}`
+          : stages.some(stage => stage.total_count) ? "All available stages are complete." : "No problems available yet.";
+        const button = $("roadmap-next-problem");
+        button.hidden = !next;
+        button.textContent = next ? `Solve Next: ${next.title}` : "";
+        button.onclick = next ? () => openRoadmapProblem(next) : null;
+        track.replaceChildren(...stages.map(stage => roadmapStage(stage, next?.id, expanded.has(stage.stage_number))));
+        $("roadmap-content").hidden = false;
+      }
+
+      async function loadRoadmap() {
+        const version = ++roadmapVersion;
+        const status = $("roadmap-status");
+        if (!roadmapData) status.replaceChildren(el("p", "hint", "Loading roadmap…"));
+        try {
+          const data = await api("roadmap");
+          if (version !== roadmapVersion) return;
+          roadmapData = data;
+          status.replaceChildren();
+          if ($("roadmap").open) renderRoadmap(data);
+        } catch (error) {
+          if (version === roadmapVersion && $("roadmap").open) retryMessage(status, error.message, loadRoadmap);
+        }
+      }
+
+      $("open-roadmap").onclick = () => {
+        ++roadmapNavigationVersion;
+        $("roadmap-problem-status").textContent = "";
+        if (roadmapData) renderRoadmap(roadmapData);
+        const dialog = $("roadmap");
+        dialog.showModal();
+        dialog.scrollTop = 0;
+        loadRoadmap();
+      };
+
       function renderActivity(counts) {
         const grid = $("activity-grid");
         const dates = Object.keys(counts).sort();
@@ -2121,7 +2622,12 @@ if (sample) {
       const today = new Date();
       $("today").dateTime = today.toLocaleDateString("en-CA");
       $("today").textContent = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(today);
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshStats(); });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          tickInterview();
+          refreshStats();
+        }
+      });
       renderConsole();
       refreshStats();
       openDaily();

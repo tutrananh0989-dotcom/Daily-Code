@@ -12,7 +12,7 @@ import keyword
 import logging
 import re
 from collections.abc import Callable
-from textwrap import dedent
+from textwrap import dedent, indent
 from urllib.parse import urlsplit
 
 import requests
@@ -35,8 +35,9 @@ _HEADER = re.compile(
 
 
 def _seed(title: str, difficulty: str, category: str, signature: str,
-          description: str, cases: list[tuple]) -> dict:
+          description: str, cases: list[tuple], solution_body: str) -> dict:
     name = signature.split("(", 1)[0]
+    body = indent(dedent(solution_body).strip(), "    ")
     return {
         "slug": name.replace("_", "-"),
         "title": title,
@@ -45,22 +46,25 @@ def _seed(title: str, difficulty: str, category: str, signature: str,
         "description": description,
         "func_name": name,
         "starter_code": f"def {signature}:\n    pass\n",
+        "reference_solution": f"def {signature}:\n{body}\n",
         "test_cases": [{"args": args, "expected": result} for args, result in cases],
     }
 
 
-_SEEDS = (
+SEED_PROBLEMS = (
     _seed(
         "Sum of Digits", "Basic", "Math", "sum_digits(n)",
         "Return the sum of the decimal digits of the integer n. Ignore its sign. "
         "For example, -204 gives 2 + 0 + 4 = 6.",
         [([0], 0), ([-204], 6), ([9876], 30), ([10001], 2)],
+        "return sum(int(digit) for digit in str(abs(n)))",
     ),
     _seed(
         "Count Vowels", "Basic", "Strings", "count_vowels(text)",
         "Count the letters a, e, i, o and u in text, including uppercase forms. "
         "Ignore all other characters, including y.",
         [([""], 0), (["Python"], 1), (["A quick fox!"], 4), (["AEIOUaeiou"], 10)],
+        'return sum(char in "aeiouAEIOU" for char in text)',
     ),
     _seed(
         "First Unique Character", "Easy", "Hash Tables", "first_unique_index(text)",
@@ -68,6 +72,15 @@ _SEEDS = (
         "once in text. Treat uppercase and lowercase as distinct. Return -1 if "
         "there is no such character.",
         [(["swiss"], 1), (["aabb"], -1), (["Aa"], 0), ([""], -1)],
+        """
+        from collections import Counter
+
+        counts = Counter(text)
+        for index, char in enumerate(text):
+            if counts[char] == 1:
+                return index
+        return -1
+        """,
     ),
     _seed(
         "Move Zeros to the End", "Easy", "Arrays", "move_zeros(numbers)",
@@ -76,6 +89,10 @@ _SEEDS = (
         "the original number of zeros.",
         [([[0, 3, 0, -2, 3]], [3, -2, 3, 0, 0]), ([[]], []),
          ([[0, 0]], [0, 0]), ([[1, 2]], [1, 2])],
+        """
+        nonzero = [number for number in numbers if number != 0]
+        return nonzero + [0] * (len(numbers) - len(nonzero))
+        """,
     ),
     _seed(
         "Merge Overlapping Intervals", "Medium", "Sorting", "merge_intervals(intervals)",
@@ -86,6 +103,15 @@ _SEEDS = (
         [([[[8, 9], [1, 4], [3, 6]]], [[1, 6], [8, 9]]),
          ([[[1, 3], [3, 5], [2, 4]]], [[1, 5]]),
          ([[[-3, 7], [0, 1]]], [[-3, 7]]), ([[]], [])],
+        """
+        merged = []
+        for start, end in sorted(intervals):
+            if not merged or start > merged[-1][1]:
+                merged.append([start, end])
+            else:
+                merged[-1][1] = max(merged[-1][1], end)
+        return merged
+        """,
     ),
     _seed(
         "Longest Substring Without Repeats", "Medium", "Sliding Window",
@@ -93,6 +119,16 @@ _SEEDS = (
         "Return the length of the longest contiguous substring of text with "
         "no repeated characters. Matching is case-sensitive. Aim for O(n) time.",
         [(["abcabcbb"], 3), (["abba"], 2), ([""], 0), (["pwwkew"], 3)],
+        """
+        last_seen = {}
+        left = best = 0
+        for right, char in enumerate(text):
+            if char in last_seen:
+                left = max(left, last_seen[char] + 1)
+            last_seen[char] = right
+            best = max(best, right - left + 1)
+        return best
+        """,
     ),
     _seed(
         "Minimum Covering Substring", "Hard", "Sliding Window",
@@ -104,6 +140,37 @@ _SEEDS = (
         "Aim for O(len(text) + len(target)) time.",
         [(["ADOBECODEBANC", "ABC"], "BANC"), (["ABAAC", "AA"], "AA"),
          (["abxba", "ab"], "ab"), (["a", "aa"], ""), (["abc", ""], "")],
+        """
+        from collections import Counter
+
+        if not target:
+            return ""
+
+        needed = Counter(target)
+        missing = len(target)
+        left = best_start = 0
+        best_length = len(text) + 1
+
+        for right, char in enumerate(text):
+            if needed[char] > 0:
+                missing -= 1
+            needed[char] -= 1
+
+            # Shrink a complete window until it loses a required character.
+            while missing == 0:
+                length = right - left + 1
+                if length < best_length:
+                    best_start, best_length = left, length
+                outgoing = text[left]
+                needed[outgoing] += 1
+                if needed[outgoing] > 0:
+                    missing += 1
+                left += 1
+
+        if best_length > len(text):
+            return ""
+        return text[best_start:best_start + best_length]
+        """,
     ),
     _seed(
         "Largest Rectangle in a Histogram", "Hard", "Monotonic Stack",
@@ -114,6 +181,19 @@ _SEEDS = (
         "Return 0 for an empty histogram. Aim for O(n) time.",
         [([[2, 1, 5, 6, 2, 3]], 10), ([[4, 4, 4]], 12),
          ([[1, 2, 3, 4]], 6), ([[2, 0, 2]], 2), ([[]], 0)],
+        """
+        stack = []
+        best = 0
+        # A final zero closes every rectangle still on the stack.
+        for index, height in enumerate(heights + [0]):
+            start = index
+            while stack and stack[-1][1] > height:
+                start, previous = stack.pop()
+                best = max(best, previous * (index - start))
+            if not stack or stack[-1][1] < height:
+                stack.append((start, height))
+        return best
+        """,
     ),
 )
 
@@ -121,7 +201,7 @@ _SEEDS = (
 def seed_initial_problems() -> int:
     """Create the schema if necessary and insert two exercises per level."""
     init_db()
-    return sum(upsert_problem(problem) for problem in _SEEDS)
+    return sum(upsert_problem(problem) for problem in SEED_PROBLEMS)
 
 
 def _text(value: object) -> str:
@@ -189,15 +269,29 @@ def _mbpp_difficulty(code: str) -> str:
     return "Hard"
 
 
+def _clean_reference(source: str) -> str:
+    """Keep definitions, imports and constants without running examples or tests."""
+    source = source.replace("\r\n", "\n").replace("\r", "\n")
+    tree = ast.parse(dedent(source).strip())
+    tree.body = [
+        node for node in tree.body
+        if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef,
+                             ast.AsyncFunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign))
+    ]
+    if not any(isinstance(node, ast.FunctionDef) for node in tree.body):
+        raise ValueError("Missing MBPP function definition")
+    return ast.unparse(tree).strip() + "\n"
+
+
 def _mbpp_problem(item: dict) -> dict:
     row = item.get("row")
     if not isinstance(row, dict) or item.get("truncated_cells"):
         raise ValueError("Missing or truncated MBPP row")
     task_id = row.get("task_id")
     description = _text(row.get("text"))
-    code = _text(row.get("code"))
+    code = row.get("code")
     tests = row.get("test_list")
-    if not re.fullmatch(r"[0-9]+", str(task_id)) or not description or not code:
+    if not re.fullmatch(r"[0-9]+", str(task_id)) or not description or not _text(code):
         raise ValueError("Invalid MBPP task")
     if not isinstance(tests, list) or not tests:
         raise ValueError("Missing MBPP tests")
@@ -205,7 +299,8 @@ def _mbpp_problem(item: dict) -> dict:
     common = set.intersection(*(calls for _, calls in parsed))
     if not common:
         raise ValueError("No function shared by the assertions")
-    name, starter = _signature(code, common)
+    reference = _clean_reference(code)
+    name, starter = _signature(reference, common)
     return {
         "slug": f"mbpp-{task_id}",
         "title": f"MBPP {task_id} - {name.replace('_', ' ').title()}",
@@ -214,6 +309,7 @@ def _mbpp_problem(item: dict) -> dict:
         "description": description,
         "func_name": name,
         "starter_code": starter,
+        "reference_solution": reference,
         "test_cases": [case for case, _ in parsed],
     }
 
@@ -338,6 +434,8 @@ def fetch_from_github_json(raw_url: str) -> int:
 
 
 if __name__ == "__main__":
+    for problem in SEED_PROBLEMS:
+        ast.parse(problem["reference_solution"])
     print(f"New seed problems: {seed_initial_problems()}")
     print(f"New MBPP problems: {fetch_from_huggingface_mbpp(limit=5)}")
     print(f"Total problems in SQLite: {get_stats()['total']}")

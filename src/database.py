@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 
 DB_PATH = Path(__file__).resolve().parents[1] / "data" / "dojo.db"
 
@@ -23,7 +24,7 @@ def _connection() -> Iterator[sqlite3.Connection]:
 
 
 def init_db() -> None:
-    """Create the database directory, tables, and indexes if missing."""
+    """Initialize storage and upgrade older databases without replacing rows."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with _connection() as db:
         db.executescript("""
@@ -37,7 +38,8 @@ def init_db() -> None:
                 description TEXT NOT NULL,
                 func_name TEXT NOT NULL,
                 starter_code TEXT NOT NULL,
-                test_cases TEXT NOT NULL
+                test_cases TEXT NOT NULL,
+                reference_solution TEXT
             );
 
             CREATE TABLE IF NOT EXISTS submissions (
@@ -59,26 +61,47 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_passed_submissions
                 ON submissions (submitted_at DESC, problem_id) WHERE passed = 1;
         """)
+        # Serialize the check and ALTER if two sessions open an old database.
+        db.execute("BEGIN IMMEDIATE")
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(problems)")}
+        if "reference_solution" not in columns:
+            db.execute("ALTER TABLE problems ADD COLUMN reference_solution TEXT")
+
+
+_FILL_REFERENCE = """
+    UPDATE problems SET reference_solution = :reference_solution
+    WHERE slug = :slug AND func_name = :func_name
+      AND (reference_solution IS NULL OR trim(reference_solution) = '')
+"""
+
+
+def backfill_reference_solutions(problems: Iterable[dict]) -> None:
+    """Fill missing editorials for existing problems without inserting new rows."""
+    with _connection() as db:
+        db.executemany(_FILL_REFERENCE, (p for p in problems if p.get("reference_solution")))
 
 
 def upsert_problem(problem: dict) -> bool:
-    """Insert a new slug once. Accept test cases as Python data or JSON text."""
+    """Count only new slugs. Reimports may fill a missing reference solution."""
     cases = problem["test_cases"]
     if isinstance(cases, str):
         cases = json.loads(cases)
-    values = {**problem, "test_cases": json.dumps(cases, allow_nan=False)}
+    values = {"reference_solution": None, **problem, "test_cases": json.dumps(cases, allow_nan=False)}
     with _connection() as db:
         cursor = db.execute("""
             INSERT INTO problems (
                 slug, title, difficulty, category, description,
-                func_name, starter_code, test_cases
+                func_name, starter_code, test_cases, reference_solution
             ) VALUES (
                 :slug, :title, :difficulty, :category, :description,
-                :func_name, :starter_code, :test_cases
+                :func_name, :starter_code, :test_cases, :reference_solution
             )
             ON CONFLICT(slug) DO NOTHING
         """, values)
-        return cursor.rowcount == 1
+        inserted = cursor.rowcount == 1
+        if not inserted and values["reference_solution"]:
+            db.execute(_FILL_REFERENCE, values)
+        return inserted
 
 
 def _problem_dict(row: sqlite3.Row) -> dict:
@@ -162,6 +185,18 @@ def save_submission(problem_id: int, code: str, passed: bool, runtime_ms: float)
         """, (problem_id, code, int(passed), runtime_ms, timestamp))
 
 
+def export_accepted_solution(problem: dict, code: str) -> Path:
+    """Write a unique, Windows-compatible source file for a saved passing attempt."""
+    directory = DB_PATH.parent.parent / "solutions"
+    directory.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", problem["slug"])[:80]
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    path = directory / f"{problem['id']}_{slug}_{timestamp}.py"
+    with path.open("x", encoding="utf-8", newline="") as stream:
+        stream.write(code)
+    return path
+
+
 def get_stats() -> dict:
     """Count distinct solved problems and consecutive passing days ending today."""
     today = date.today()
@@ -216,7 +251,7 @@ def _smoke_test() -> None:
     problems = get_all_problems()
     assert len(problems) == 1
     problem_id = problems[0]["id"]
-    assert problems[0] == {"id": problem_id, **sample}
+    assert problems[0] == {"id": problem_id, **sample, "reference_solution": None}
     assert get_all_problems("Basic") == problems
     assert get_all_problems("Hard") == []
     assert get_daily_problem() == problems[0]
@@ -238,6 +273,12 @@ def _smoke_test() -> None:
     save_problem_notes(problem_id, "Multiply by two.")
     init_db()
     assert get_problem_notes(problem_id) == "Multiply by two."
+    solution = "def double(n): return 2 * n"
+    assert not upsert_problem({**sample, "reference_solution": solution})
+    backfill_reference_solutions([{**sample, "reference_solution": "Do not overwrite"}])
+    assert get_daily_problem()["reference_solution"] == solution
+    assert len(get_submission_history(problem_id)) == 3
+    assert export_accepted_solution(problems[0], solution).read_text(encoding="utf-8") == solution
     save_problem_notes(problem_id, "Time: O(1)\nSpace: O(1)")
     assert get_problem_notes(problem_id) == "Time: O(1)\nSpace: O(1)"
     save_problem_notes(problem_id, "")

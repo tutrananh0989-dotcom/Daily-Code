@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import sqlite3
 from datetime import date, datetime
 from time import sleep
@@ -10,6 +11,8 @@ import streamlit as st
 from streamlit_ace import st_ace
 
 from src.database import (
+    backfill_reference_solutions,
+    export_accepted_solution,
     get_daily_problem,
     get_problem_bank,
     get_problem_notes,
@@ -19,7 +22,7 @@ from src.database import (
     save_problem_notes,
     save_submission,
 )
-from src.fetcher import fetch_from_huggingface_mbpp, seed_initial_problems
+from src.fetcher import SEED_PROBLEMS, fetch_from_huggingface_mbpp, seed_initial_problems
 from src.runner import evaluate_code
 
 
@@ -42,6 +45,13 @@ def fetch_problems() -> None:
     if st.button("Fetch 10 More Problems", width="stretch"):
         with st.spinner("Fetching problems from Hugging Face…"):
             added = fetch_from_huggingface_mbpp(limit=PAGE_SIZE, offset=offset)
+        # Refresh a cached daily problem if this page supplied its missing solution.
+        daily = st.session_state.get("daily_problem")
+        if daily and not daily.get("reference_solution"):
+            for problem in get_problem_bank():
+                if problem["id"] == daily["id"]:
+                    daily["reference_solution"] = problem["reference_solution"]
+                    break
         # Duplicate and invalid rows still occupy positions in the source dataset.
         st.session_state.mbpp_offset = offset + PAGE_SIZE
         if added:
@@ -108,6 +118,18 @@ def show_problem(problem: dict) -> None:
         st.code(sample, language="python", wrap_lines=True)
 
 
+def show_reference(problem: dict) -> None:
+    with st.expander("Reference Solution", expanded=False):
+        solution = problem.get("reference_solution")
+        if not solution:
+            if problem["slug"].startswith("mbpp-"):
+                st.caption("Fetch this MBPP batch again to add its reference solution.")
+            else:
+                st.caption("No reference solution is available for this problem.")
+        elif st.toggle("I'm ready to reveal the solution", key=f"reveal_{problem['id']}"):
+            st.code(solution, language="python", line_numbers=True, wrap_lines=True)
+
+
 def show_notes(problem_id: int) -> None:
     """Keep unsaved drafts separate when switching between problems."""
     with st.expander("Personal Notes"):
@@ -158,20 +180,32 @@ def show_history(problem_id: int) -> None:
         st.code(attempt["code"], language="python", line_numbers=True, wrap_lines=True)
 
 
-def show_results(report: dict, func_name: str) -> None:
+def show_results(report: dict, func_name: str, kind: str) -> None:
     rows = report["results"]
     passed = sum(row["passed"] for row in rows)
-    status = "Accepted" if report["all_passed"] else "Failed"
-    summary = f"**{status}** · {report['runtime_ms']:.2f} ms"
-    if rows:
-        summary += f" · {passed}/{len(rows)} tests passed"
-    banner = st.success if report["all_passed"] else st.error
-    banner(summary)
+    if kind == "custom":
+        if report["error"]:
+            st.error("Custom run failed.")
+        else:
+            st.caption(f"Completed in {report['runtime_ms']:.2f} ms · Ungraded")
+            st.code(rows[0]["actual"], language="python", wrap_lines=True)
+    else:
+        if kind == "sample":
+            status = "Samples passed" if report["all_passed"] else "Samples failed"
+        else:
+            status = "Accepted" if report["all_passed"] else "Failed"
+        summary = f"**{status}** · {report['runtime_ms']:.2f} ms"
+        if rows:
+            summary += f" · {passed}/{len(rows)} tests passed"
+        banner = st.success if report["all_passed"] else st.error
+        banner(summary)
     if report["error"]:
         st.code(report["error"], language=None, wrap_lines=True)
     if report["stdout"]:
         st.markdown("**Console Output**")
         st.code(report["stdout"], language=None, wrap_lines=True)
+    if kind == "custom":
+        return
 
     first_failure = next((row["case"] for row in rows if not row["passed"]), None)
     for row in rows:
@@ -191,13 +225,73 @@ def show_results(report: dict, func_name: str) -> None:
                 st.code(row["error"], language=None, wrap_lines=True)
 
 
+def custom_call(name: str, expression: str) -> str:
+    """Format a call or argument list without executing input in Streamlit."""
+    try:
+        call = ast.parse(f"{name}({expression})", mode="eval").body
+        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name) or call.func.id != name:
+            raise ValueError
+        if len(call.args) == 1 and not call.keywords:
+            arg = call.args[0]
+            if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id == name:
+                call = arg
+        return ast.unparse(call)
+    except (SyntaxError, ValueError, RecursionError) as exc:
+        raise ValueError(f"Enter a valid {name}(...) call or its arguments.") from exc
+
+
+def run_editor(problem: dict, code: str, submit: bool, custom: str) -> None:
+    """Route the selected action through the existing two-second runner."""
+    state = st.session_state
+    name = problem["func_name"]
+    cases = problem["test_cases"]
+    kind = "submit" if submit else "sample"
+    call = ""
+    if not submit and custom:
+        kind = "custom"
+        try:
+            call = custom_call(name, custom)
+        except ValueError as exc:
+            state.pop("last_report", None)
+            st.error(str(exc))
+            return
+        # The runner returns actual values for structured cases. Capture repr in
+        # the worker to preserve tuples and sets, and ignore the comparison.
+        name = "__dojo_custom_call"
+        code += f"\n\ndef {name}():\n    return repr({call})\n"
+        cases = [{"args": [], "expected": None}]
+    elif not submit:
+        cases = cases[:2]
+
+    with st.spinner("Running code…"):
+        report = evaluate_code(code, name, cases, timeout_sec=2.0)
+    state.last_report = (kind, call, report)
+    if not submit:
+        return
+
+    try:
+        save_submission(problem["id"], code, report["all_passed"], report["runtime_ms"])
+    except sqlite3.Error:
+        report["warning"] = "The tests ran, but the submission could not be saved."
+        return
+    if report["all_passed"]:
+        try:
+            path = export_accepted_solution(problem, code)
+            report["export"] = f"solutions/{path.name}"
+        except OSError:
+            report["warning"] = "Submission saved. Could not export the file to solutions/."
+        if problem.get("is_solved") is False:
+            state.just_solved_id = problem["id"]
+            st.rerun()
+
+
 def show_editor(problem: dict) -> None:
     state = st.session_state
     if state.get("active_problem_id") != problem["id"] or "editor" not in state:
         state.active_problem_id = problem["id"]
         state.editor = problem["starter_code"]
         state.pop("last_report", None)
-        state.pop("pending_submit", None)
+        state.pop("pending_run", None)
 
     st.subheader("Python editor")
     code = st_ace(
@@ -218,38 +312,51 @@ def show_editor(problem: dict) -> None:
         state.editor = code
 
     st.caption("2-second time limit. Only run code and tests you trust on this computer.")
-    if st.button("Run & Submit", type="primary", disabled=not (code or "").strip()):
-        # Ace sends edits after 200 ms. Let the latest edit trigger the grading rerun.
-        state.pending_submit = problem["id"]
+    custom = st.text_input(
+        "Custom input (optional)",
+        key=f"custom_{problem['id']}",
+        placeholder=f"Enter {problem['func_name']}(...) or just the arguments",
+        max_chars=4096,
+        help="Leave blank to run the first two samples. Run & Submit always uses all saved tests.",
+    ).strip()
+    disabled = not (code or "").strip()
+    sample_col, submit_col = st.columns(2)
+    sample = sample_col.button("Run Sample", width="stretch", disabled=disabled)
+    submit = submit_col.button("Run & Submit", type="primary", width="stretch", disabled=disabled)
+    if sample or submit:
+        # Allow Ace's debounced edit to arrive before either action runs.
+        state.pending_run = (problem["id"], submit)
         sleep(0.3)
         st.rerun()
 
-    if state.pop("pending_submit", None) == problem["id"] and code and code.strip():
-        with st.spinner("Running tests…"):
-            report = evaluate_code(
-                code, problem["func_name"], problem["test_cases"], timeout_sec=2.0
-            )
-            state.last_report = report
-            try:
-                save_submission(problem["id"], code, report["all_passed"], report["runtime_ms"])
-            except sqlite3.Error:
-                st.warning("The tests ran, but the submission could not be saved.")
-            else:
-                if report["all_passed"] and problem.get("is_solved") is False:
-                    # Refresh the bank label only after the first saved pass.
-                    state.just_solved_id = problem["id"]
-                    st.rerun()
+    pending = state.pop("pending_run", None)
+    if pending and pending[0] == problem["id"] and not disabled:
+        run_editor(problem, code, pending[1], custom)
 
     if "last_report" in state:
-        st.markdown("**Last submission**")
-        show_results(state.last_report, problem["func_name"])
+        kind, call, report = state.last_report
+        labels = {"submit": "Last submission", "sample": "Sample results", "custom": "Custom result"}
+        st.markdown(f"**{labels[kind]}**")
+        if call:
+            st.code(call, language="python", wrap_lines=True)
+        if kind != "submit":
+            st.caption("Practice only. This run does not count as a submission.")
+        if "warning" in report:
+            st.warning(report["warning"])
+        if "export" in report:
+            st.caption(f"Exported to {report['export']}")
+        show_results(report, problem["func_name"], kind)
 
 
 def main() -> None:
     st.set_page_config(page_title="Daily Code Dojo", layout="wide")
-    init_db()
-    if get_stats()["total"] == 0:
-        seed_initial_problems()
+    if not st.session_state.get("database_ready"):
+        init_db()
+        if get_stats()["total"] == 0:
+            seed_initial_problems()
+        else:
+            backfill_reference_solutions(SEED_PROBLEMS)
+        st.session_state.database_ready = True
 
     st.title("Daily Code Dojo")
     with st.sidebar:
@@ -265,6 +372,7 @@ def main() -> None:
         left, right = st.columns([1, 1.3], gap="large")
         with left:
             show_problem(problem)
+            show_reference(problem)
             show_notes(problem["id"])
         with right:
             show_editor(problem)

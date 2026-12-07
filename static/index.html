@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#141516">
+  <title>Daily Code Dojo</title>
+  <script async src="https://cdn.tailwindcss.com"></script>
+  <script defer id="monaco-loader" src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #111213; --panel: #1b1c1e; --raised: #222325; --well: #171819;
+      --line: #323437; --dim-line: #2b2d2f; --ink: #f2f1ef; --muted: #b6b6b6;
+      --dim: #999b9d; --gold: #ffbd69; --green: #85d9ac; --red: #ff9793;
+      --font: Inter, "Segoe UI", Arial, sans-serif;
+      --mono: "IBM Plex Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html { font-family: var(--font); background: var(--page); }
+    body { margin: 0; color: var(--ink); font: 14px/1.5 var(--font); }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; background: none; border: 0; }
+    button, select, summary { -webkit-tap-highlight-color: transparent; }
+    button:disabled { opacity: .48; cursor: default; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    h1, h2, h3, p, pre { margin: 0; }
+    pre, code, kbd, .mono { font-family: var(--mono); }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    svg.icon { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-bank { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .row, .button, .brand, .nav-actions, .metrics, .metric, .tab, .pill, .crumbs, .toolbar, .file-tab, .editor-foot, .section-title, .eyebrow, .drawer-row, .receipt {
+      display: flex; align-items: center;
+    }
+    .row { gap: 10px; } .grow { flex: 1; } .spaced { justify-content: space-between; }
+    .muted { color: var(--dim); } .gold { color: var(--gold); } .green { color: var(--green); } .red { color: var(--red); }
+    .topbar { background: #171819; border-bottom: 1px solid var(--line); }
+    .top-inner { min-height: 65px; max-width: 1800px; margin: auto; padding: 10px 2.15%; display: flex; align-items: center; gap: 21px; }
+    .brand { gap: 10px; white-space: nowrap; font-weight: 730; font-size: 19px; letter-spacing: -.85px; }
+    .brand-mark { width: 34px; height: 34px; flex: none; background: var(--gold); color: #24201a; border-radius: 9px; padding: 6px; }
+    .brand-name b { color: var(--gold); font-weight: inherit; }
+    .nav-actions, .metrics { gap: 8px; }
+    .nav-actions { border-left: 1px solid var(--line); padding-left: 20px; }
+    .button { justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; border-radius: 7px; border: 1px solid transparent; font-size: 12px; line-height: 1.25; font-weight: 600; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
+    .button:enabled:hover { background: #313234; }
+    .button.ghost { color: var(--muted); }
+    .button.ghost.active { background: #332c23; color: var(--gold); border-color: #4e3e2b; }
+    .button.outline { background: #252628; border-color: #3c3d3f; }
+    .button.outline:enabled:hover { background: #303133; border-color: #535456; }
+    .button.primary { color: #231c12; background: var(--gold); border-color: #ffc782; }
+    .button.primary:enabled:hover { background: #ffcc8b; }
+    .nav-actions .button { font-size: 13px; }
+    .metrics { margin-left: auto; }
+    .metric { padding: 5px 9px; gap: 5px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .metric strong { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+    .metric svg.icon { width: 15px; height: 15px; }
+    .frame { max-width: 1800px; margin: auto; padding: 0 2.15% 18px; }
+    .context { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; }
+    .crumbs { gap: 10px; font-size: 12px; color: var(--muted); }
+    .crumbs > .icon { color: var(--dim); width: 15px; }
+    .crumbs .slash { color: #636567; } .crumbs strong { font-weight: 550; color: #e1e1df; }
+    .date { font-family: var(--mono); color: var(--dim); font-size: 11px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); gap: 14px; height: calc(100vh - 138px); height: calc(100dvh - 138px); min-height: 566px; }
+    .panel { border: 1px solid var(--line); background: var(--panel); border-radius: 13px; overflow: hidden; min-width: 0; min-height: 0; }
+    .problem { display: flex; flex-direction: column; }
+    .problem-head { padding: 27px 28px 24px; position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(105deg,#242322,#20201f 60%,#27241e); border-bottom: 1px solid var(--dim-line); }
+    .problem-head::before { content: ""; position: absolute; z-index: -1; pointer-events: none; right: -22px; top: -73px; width: 240px; height: 230px; background: repeating-radial-gradient(ellipse at 93% 13%,transparent 0 9px,rgba(255,189,105,.15) 9px 10px,transparent 10px 16px); mask-image: linear-gradient(110deg,transparent 12%,black 95%); }
+    .eyebrow { gap: 8px; color: var(--gold); font: 600 10px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+    .eyebrow::before { content: ""; width: 20px; height: 2px; background: var(--gold); }
+    h1 { font-size: clamp(25px,2.45vw,40px); font-weight: 690; line-height: 1.15; letter-spacing: -.045em; margin: 12px 0 15px; overflow-wrap: anywhere; }
+    .tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { display: inline-flex; gap: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: #2c2d2e; font-size: 11px; font-weight: 550; }
+    .pill svg.icon { width: 13px; height: 13px; }
+    .level::before { content: ""; background: currentColor; width: 5px; height: 5px; border-radius: 50%; }
+    [data-level="Basic"] { color: #94c7ff; background: #213040; border-color: #304357; }
+    [data-level="Easy"] { color: var(--green); background: #20372b; border-color: #314c3c; }
+    [data-level="Medium"] { color: #eed181; background: #373122; border-color: #4b4029; }
+    [data-level="Hard"] { color: #ffa29f; background: #3a2729; border-color: #513136; }
+    .tabs { flex: none; display: flex; align-items: stretch; gap: 19px; padding: 0 23px; border-bottom: 1px solid var(--line); }
+    .tab { gap: 6px; position: relative; padding: 13px 0 12px; color: var(--dim); font-size: 12px; font-weight: 580; white-space: nowrap; }
+    .tab .icon { width: 14px; height: 14px; }
+    .tab:hover { color: var(--ink); } .tab[aria-selected="true"] { color: var(--gold); }
+    .tab::after { content: ""; position: absolute; bottom: -1px; left: 0; width: 100%; height: 2px; background: var(--gold); transform: scaleX(0); transition: transform .15s; }
+    .tab[aria-selected="true"]::after { transform: scaleX(1); }
+    .body { min-height: 0; overflow: auto; padding: 24px 28px; flex: 1; }
+    .body:not([hidden]), .console-body:not([hidden]) { animation: fade .16s ease-out; }
+    @keyframes fade { from { opacity: .4; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+    .section-title { gap: 8px; margin-bottom: 11px; font-size: 15px; font-weight: 650; letter-spacing: -.3px; }
+    .section-title > .icon { width: 15px; height: 15px; color: var(--gold); }
+    .prose { font-size: 14px; line-height: 1.8; color: #d0d1cf; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .examples { margin-top: 25px; }
+    .example { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); overflow: hidden; }
+    .example h3 { padding: 7px 12px; font: 550 10px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .09em; background: #222325; color: #c4c5c5; border-bottom: 1px solid var(--dim-line); }
+    .fields { display: grid; grid-template-columns: minmax(64px,auto) minmax(0,1fr); gap: 6px 12px; padding: 11px 12px; margin: 0; align-items: baseline; }
+    .fields dt { color: var(--dim); font: 11px/1.65 var(--mono); }
+    .fields dd { margin: 0; color: #dededb; font: 12px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .fields dd.expected { color: var(--green); }
+    .right { display: grid; grid-template-rows: minmax(225px,1.3fr) minmax(232px,.88fr); gap: 14px; min-width: 0; min-height: 0; }
+    .editor-panel, .console { display: flex; flex-direction: column; }
+    .toolbar { min-height: 45px; flex: none; justify-content: space-between; gap: 10px; padding: 0 14px; background: #202123; border-bottom: 1px solid var(--line); }
+    .file-tab { gap: 8px; align-self: stretch; font: 12px var(--mono); color: #e2e2df; }
+    .file-tab .icon { color: var(--gold); width: 16px; }
+    .language { font: 11px var(--mono); letter-spacing: .02em; color: #b4b6b5; }
+    .small.button { min-height: 29px; padding: 4px 7px; font-size: 11px; }
+    .small.button .icon { width: 14px; height: 14px; }
+    .divider { height: 14px; width: 1px; background: var(--line); }
+    .editor-area { position: relative; flex: 1; min-height: 0; background: #1e1e1e; }
+    #monaco, .plain-editor { position: absolute; inset: 0; }
+    .plain-editor { display: grid; grid-template-columns: auto 1fr; }
+    .gutter, .source { border: 0; border-radius: 0; padding: 16px 0; font: 14px/23px var(--mono); }
+    .gutter { color: #8a8b89; text-align: right; overflow: hidden; user-select: none; min-width: 48px; padding-right: 12px; }
+    .source { color: #dadada; background: transparent; resize: none; outline: none; min-width: 0; height: 100%; white-space: pre; tab-size: 4; caret-color: white; }
+    .editor-foot { gap: 14px; padding: 5px 14px; border-top: 1px solid var(--dim-line); color: var(--dim); font: 10px/1.5 var(--mono); }
+    .editor-foot .dot { height: 6px; width: 6px; display: inline-block; border-radius: 50%; background: var(--green); margin-right: 6px; }
+    .console .toolbar { min-height: 55px; }
+    .toolbar h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; }
+    .console .toolbar h2 .icon { color: var(--gold); }
+    .console .tabs { gap: 24px; padding: 0 16px; }
+    .console .tab { padding: 9px 0; font-size: 11px; }
+    .console-body { overflow: auto; flex: 1; min-height: 0; padding: 15px 17px; }
+    .console-body:has(.empty-state) { display: grid; }
+    .empty-state { text-align: center; margin: auto; padding: 10px; }
+    .empty-icon { width: 36px; height: 36px; display: grid; place-items: center; margin: 0 auto 7px; border-radius: 10px; border: 1px solid #4b4031; color: var(--gold); background: #29251f; }
+    .empty-state strong { display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+    .empty-state p, .hint { font-size: 12px; color: var(--dim); }
+    kbd { font-size: 10px; border-radius: 3px; padding: 1px 4px; background: #2b2d2f; border: 1px solid #414346; color: var(--muted); }
+    .shortcuts { margin-top: 8px; display: flex; justify-content: center; gap: 10px; font-size: 10px; color: var(--dim); }
+    .receipt { gap: 9px; flex-wrap: wrap; font-size: 12px; margin-bottom: 10px; }
+    .receipt strong { font-size: 15px; }
+    .message { font-size: 12px; margin: 6px 0 10px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .case, .attempt { border: 1px solid var(--line); border-radius: 7px; background: var(--well); margin-bottom: 7px; overflow: hidden; }
+    summary { cursor: pointer; padding: 8px 11px; font-size: 12px; }
+    summary > span { margin-left: 6px; }
+    .case[open] summary, .attempt[open] summary { border-bottom: 1px solid var(--line); }
+    .attempt time { margin-left: 8px; color: var(--dim); font-size: 11px; }
+    .attempt pre, .case > pre { padding: 12px; font-size: 12px; }
+    .stdout { font: 12px/1.7 var(--mono); color: #dadeda; }
+    .note { display: block; width: 100%; min-height: 200px; padding: 13px; resize: vertical; background: var(--well); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; line-height: 1.65; }
+    .note-actions { margin-top: 12px; flex-wrap: wrap; }
+    .overlay { color: var(--ink); border: 1px solid var(--line); background: var(--panel); padding: 0; }
+    .overlay::backdrop { background: rgba(0,0,0,.62); backdrop-filter: blur(3px); }
+    .drawer { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(455px,100%); max-width: 100%; border-width: 0 0 0 1px; }
+    .drawer[open] { display: flex; flex-direction: column; animation: slide .18s ease-out; }
+    @keyframes slide { from { transform: translateX(26px); opacity: .6; } to { transform: none; opacity: 1; } }
+    .drawer-head { padding: 22px 21px 16px; } .drawer h2, .confirm h2 { font-size: 22px; font-weight: 650; letter-spacing: -.65px; }
+    .filters { padding: 0 21px 16px; border-bottom: 1px solid var(--line); }
+    .filters input, .filters select { width: 100%; padding: 8px 10px; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+    .filters label { display: block; flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
+    .filters select { margin-top: 4px; }
+    .filters .row { margin-top: 10px; }
+    .bank-body { padding: 15px 18px; overflow-y: auto; }
+    .bank-body .hint { margin-bottom: 9px; }
+    .drawer-row { width: 100%; padding: 12px 10px; gap: 10px; text-align: left; border: 1px solid transparent; border-bottom-color: var(--dim-line); border-radius: 7px; }
+    .drawer-row:hover { background: var(--raised); } .drawer-row.current { background: #302b24; border-color: #55432e; }
+    .drawer-row .grow { min-width: 0; overflow-wrap: anywhere; }
+    .drawer-row strong { display: block; font-size: 13px; font-weight: 600; }
+    .drawer-row small { color: var(--dim); display: block; font-size: 11px; margin-top: 2px; }
+    .drawer-row .pill { font-size: 10px; }
+    .confirm { width: min(385px,calc(100% - 30px)); margin: auto; border-radius: 12px; padding: 22px; }
+    .confirm p { margin: 10px 0 18px; color: var(--muted); }
+    .toast { position: fixed; z-index: 5; bottom: 22px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 30px); padding: 9px 14px; background: #30312f; color: var(--ink); border: 1px solid #51514b; border-radius: 7px; box-shadow: 0 6px 25px #0005; font-size: 12px; }
+    .spin { animation: spin .85s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 1100px) {
+      .top-inner { gap: 11px; } .nav-actions { padding-left: 10px; gap: 2px; }
+      .tabs { gap: 14px; padding: 0 16px; } .body, .problem-head { padding-left: 20px; padding-right: 20px; }
+    }
+    @media (max-width: 890px) {
+      .top-inner { flex-wrap: wrap; } .nav-actions { order: 3; width: 100%; border: 0; padding: 0; gap: 7px; }
+      #fetch { margin-left: auto; } .workspace { height: calc(100dvh - 180px); } .tab .icon { display: none; }
+    }
+    @media (max-width: 720px) {
+      .top-inner, .frame { padding-left: 12px; padding-right: 12px; } .context { min-height: 44px; }
+      .workspace { height: auto; display: flex; flex-direction: column; } .right { grid-template-rows: 320px 310px; }
+      .problem { max-height: 620px; } .body { max-height: 390px; } .problem-head { padding-top: 19px; padding-bottom: 17px; }
+      .tab .icon { display: block; } .tabs { gap: 17px; } .date { font-size: 10px; } .brand { font-size: 17px; }
+    }
+    @media (max-width: 430px) {
+      .brand { gap: 7px; } .brand-mark { width: 29px; height: 29px; }
+      .metrics { gap: 4px; } .metric { padding: 4px 5px; gap: 3px; font-size: 10px; }
+      .nav-actions { gap: 2px; } .nav-actions .button { font-size: 11px; padding: 6px; gap: 4px; }
+      .nav-actions .icon { width: 14px; } .tabs { gap: 12px; } .tab { font-size: 11px; }
+      .date { display: none; } .console .toolbar { padding: 0 10px; } .toolbar .row { gap: 5px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <svg class="icon-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m4-11h4m-4 5h4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M13 2c1 5-3 6-2 10 2-1 3-3 3-5 4 3 6 6 5 10a7.5 7.5 0 0 1-14-1c-1-4 2-7 4-9 0 2 1 3 1 3 0-4 2-5 3-8Z"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M11 4v16m0-7h10"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="m3 4 8-1 10 10-8 8L3 11Z"/><circle cx="8" cy="8" r="1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v14"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M13 4H6a2 2 0 0 0-2 2v12c0 1 1 2 2 2h12a2 2 0 0 0 2-2v-7M10 14l1-4 7-7 3 3-7 7Z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-4-14-2 18"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M10 12l-2 2 2 2m4-4 2 2-2 2"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 0 5m0-11v6h6"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="m6.5 9 3 3-3 3m6 0h4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-tests" viewBox="0 0 24 24"><path d="m3 7 2 2 4-5m2 3h10M3 16l2 2 4-5m2 3h10"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3Zm3 0v6h9V3M7 21v-8h10v8"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="top-inner">
+      <div class="brand select-none">
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
+          <path d="M1 3.5q13 3.5 26 0l-1.4 4Q14 10 2.4 7.5ZM4 11h20v3.4H4zM7.4 8h3l-.7 16H6.3zm10.2 0h3l1.1 16h-3.4zM12.6 8h2.8v4h-2.8z"/>
+        </svg>
+        <span class="brand-name">Daily Code <b>Dojo</b></span>
+      </div>
+      <nav class="nav-actions" aria-label="Workspace actions">
+        <button id="daily" class="button ghost active"><i data-icon="calendar"></i>Daily Challenge</button>
+        <button id="bank" class="button ghost" aria-haspopup="dialog" aria-controls="drawer"><i data-icon="bank"></i>Problems</button>
+        <button id="fetch" class="button outline"><i data-icon="plus"></i><span>Fetch +10 Problems</span></button>
+      </nav>
+      <div class="metrics tabular-nums" aria-live="polite" aria-label="Practice statistics">
+        <div class="metric" title="Solved problems out of all problems"><i data-icon="check" class="green"></i><strong id="solved">—</strong> solved</div>
+        <div class="metric" title="Daily streak"><i data-icon="flame" class="gold"></i><strong id="streak">—</strong> day streak</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="context">
+      <div class="crumbs"><i data-icon="layout"></i><span>Workspace</span><span class="slash">/</span><strong id="context">Daily Challenge</strong></div>
+      <time class="date" id="today"></time>
+    </div>
+    <div class="workspace">
+      <section class="panel problem" aria-labelledby="problem-title">
+        <header class="problem-head">
+          <div class="eyebrow mono" id="problem-number">Problem</div>
+          <h1 id="problem-title">Loading challenge…</h1>
+          <div class="tags" id="tags" hidden>
+            <span id="difficulty" class="pill level"></span>
+            <span class="pill"><i data-icon="tag"></i><span id="category"></span></span>
+          </div>
+        </header>
+        <div class="tabs" role="tablist" aria-label="Problem information">
+          <button class="tab" id="tab-description" role="tab" aria-selected="true" aria-controls="description"><i data-icon="book"></i>Description</button>
+          <button class="tab" id="tab-notes" role="tab" aria-selected="false" tabindex="-1" aria-controls="notes"><i data-icon="note"></i>Personal Notes</button>
+          <button class="tab" id="tab-history" role="tab" aria-selected="false" tabindex="-1" aria-controls="history"><i data-icon="history"></i>Submissions</button>
+        </div>
+        <section class="body" role="tabpanel" id="description" aria-labelledby="tab-description" tabindex="0">
+          <div id="statement" hidden>
+            <h2 class="section-title">Problem statement</h2>
+            <p class="prose" id="description-text"></p>
+            <section class="examples"><h2 class="section-title"><i data-icon="code"></i>Examples</h2><div id="examples"></div></section>
+          </div>
+          <p id="problem-message" class="hint" role="status">Loading the daily problem…</p>
+        </section>
+        <section class="body" role="tabpanel" id="notes" aria-labelledby="tab-notes" hidden>
+          <label class="section-title" for="note-text">Your notes</label>
+          <textarea id="note-text" class="note" placeholder="Record your approach, edge cases, or time complexity." disabled></textarea>
+          <div class="row spaced note-actions">
+            <span class="hint" role="status" id="note-status"></span>
+            <div class="row"><button class="button ghost" id="retry-note" hidden>Retry</button><button id="save-note" class="button primary" disabled><i data-icon="save"></i>Save note</button></div>
+          </div>
+        </section>
+        <section class="body" role="tabpanel" id="history" aria-labelledby="tab-history" tabindex="0" hidden>
+          <h2 class="section-title">Submission history</h2><div id="attempts"></div>
+        </section>
+      </section>
+
+      <div class="right">
+        <section class="panel editor-panel" aria-label="Python code editor">
+          <header class="toolbar">
+            <div class="file-tab"><i data-icon="file"></i>solution.py</div>
+            <div class="row"><span class="language">Python</span><span class="divider"></span><button id="reset" class="button ghost small" disabled><i data-icon="reset"></i>Reset Code</button></div>
+          </header>
+          <div class="editor-area">
+            <div class="plain-editor" id="plain-editor">
+              <pre id="gutter" class="gutter" aria-hidden="true">1</pre>
+              <textarea id="source" class="source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Python source code" disabled></textarea>
+            </div>
+            <div id="monaco" hidden></div>
+          </div>
+          <footer class="editor-foot tabular-nums"><span class="grow"><span class="dot"></span><span id="editor-state">Loading Monaco…</span></span><span id="cursor">Ln 1, Col 1</span><span>Spaces: 4</span></footer>
+        </section>
+
+        <section class="panel console" aria-labelledby="console-title">
+          <header class="toolbar">
+            <h2 id="console-title"><i data-icon="terminal"></i>Console</h2>
+            <div class="row">
+              <button id="run" class="button outline" title="Run Sample (Ctrl+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter" disabled><i data-icon="play"></i><span>Run Sample</span></button>
+              <button id="submit" class="button primary" title="Submit (Ctrl+Shift+Enter)" aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" disabled><span>Submit</span><i data-icon="arrow"></i></button>
+            </div>
+          </header>
+          <div class="tabs" role="tablist" aria-label="Console output">
+            <button class="tab" id="tab-results" role="tab" aria-selected="true" aria-controls="results"><i data-icon="tests"></i>Test Results</button>
+            <button class="tab" id="tab-stdout" role="tab" aria-selected="false" tabindex="-1" aria-controls="stdout"><i data-icon="terminal"></i>Stdout</button>
+          </div>
+          <div id="results" class="console-body" role="tabpanel" aria-labelledby="tab-results" tabindex="0"></div>
+          <div id="stdout" class="console-body" role="tabpanel" aria-labelledby="tab-stdout" tabindex="0" hidden></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="drawer" class="overlay drawer" aria-labelledby="drawer-title">
+    <div class="row spaced drawer-head">
+      <h2 id="drawer-title">Problem bank</h2>
+      <button id="close-drawer" class="button ghost" aria-label="Close problem bank"><i data-icon="close"></i></button>
+    </div>
+    <div class="filters">
+      <input type="search" id="search" placeholder="Search problems…" aria-label="Search problems">
+      <div class="row">
+        <label>Difficulty<select id="difficulty-filter"><option>All</option><option>Basic</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+        <label>Status<select id="status-filter"><option>All</option><option>Unsolved</option><option>Solved</option></select></label>
+      </div>
+    </div>
+    <div class="bank-body"><p class="hint" id="bank-count" role="status"></p><div id="bank-list"></div></div>
+  </dialog>
+  <dialog id="confirm-reset" class="overlay confirm" aria-labelledby="reset-title" aria-describedby="reset-detail">
+    <h2 id="reset-title">Reset code?</h2><p id="reset-detail">Replace your current draft with this problem’s starter code?</p>
+    <div class="row" style="justify-content:flex-end"><button id="cancel-reset" class="button outline" autofocus>Cancel</button><button id="apply-reset" class="button primary">Reset code</button></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script>
+    (() => {
+      "use strict";
+      const $ = id => document.getElementById(id);
+      const svgNS = "http://www.w3.org/2000/svg";
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function icon(name, className = "") {
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("class", "icon " + className);
+        svg.setAttribute("aria-hidden", "true");
+        const use = document.createElementNS(svgNS, "use");
+        use.setAttribute("href", "#i-" + name);
+        svg.append(use);
+        return svg;
+      }
+      document.querySelectorAll("[data-icon]").forEach(node => node.replaceWith(icon(node.dataset.icon, node.className)));
+
+      function readLocal(key) {
+        try { return localStorage.getItem("daily-code-dojo:" + key); }
+        catch { return null; }
+      }
+      function writeLocal(key, value) {
+        try { localStorage.setItem("daily-code-dojo:" + key, value); }
+        catch { /* Drafts remain available in memory if browser storage is full or disabled. */ }
+      }
+
+      async function api(path, body) {
+        let response;
+        try {
+          response = await fetch("/api/" + path, body === undefined ? { cache: "no-store" } : {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+          });
+        } catch {
+          throw new Error("Could not reach Daily Code Dojo. Check that the local server is running.");
+        }
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          const detail = data?.detail;
+          throw new Error(typeof detail === "string" ? detail : Array.isArray(detail)
+            ? detail.map(item => item.msg).join(" ") : "The request failed (HTTP " + response.status + ").");
+        }
+        return data;
+      }
+
+      let toastTimer;
+      function toast(message) {
+        clearTimeout(toastTimer);
+        $("toast").textContent = message;
+        $("toast").hidden = false;
+        toastTimer = setTimeout(() => { $("toast").hidden = true; }, 4300);
+      }
+
+      // Each open problem owns its draft, editor model, notes and last grading report.
+      const sessions = new Map();
+      let current = null;
+      let editor = null;
+      let selectionVersion = 0;
+      let statsVersion = 0;
+      let bankVersion = 0;
+      let bankRows = [];
+      let busyFetching = false;
+      const draftKey = p => "code:" + p.id + ":" + p.slug;
+      const problemPath = (session, resource) => "problems/" + session.problem.id + "/" + resource;
+
+      function sessionFor(problem) {
+        let session = sessions.get(problem.id);
+        if (!session) {
+          session = {
+            code: readLocal(draftKey(problem)) ?? problem.starter_code, model: null, view: null,
+            note: { saved: null, draft: "", loading: false, saving: false, error: "" },
+            historyVersion: 0, busy: "", report: null, runError: "", lastAction: ""
+          };
+          sessions.set(problem.id, session);
+        }
+        session.problem = problem;
+        return session;
+      }
+
+      function python(value) {
+        if (value === null) return "None";
+        if (typeof value === "boolean") return value ? "True" : "False";
+        if (Array.isArray(value)) return "[" + value.map(python).join(", ") + "]";
+        if (typeof value === "object") {
+          return "{" + Object.entries(value).map(([k, v]) => python(k) + ": " + python(v)).join(", ") + "}";
+        }
+        return JSON.stringify(value);
+      }
+      function callText(name, args) { return name + "(" + args.map(python).join(", ") + ")"; }
+
+      function fields(entries) {
+        const list = el("dl", "fields");
+        for (const [label, value] of entries) {
+          list.append(el("dt", "", label), el("dd", label === "Expected" ? "expected" : "", value));
+        }
+        return list;
+      }
+
+      function selectTab(id) {
+        const panel = $(id);
+        const tab = $(panel.getAttribute("aria-labelledby"));
+        for (const item of tab.parentElement.querySelectorAll('[role="tab"]')) {
+          const active = item === tab;
+          item.setAttribute("aria-selected", String(active));
+          item.tabIndex = active ? 0 : -1;
+          $(item.getAttribute("aria-controls")).hidden = !active;
+        }
+        if (id === "notes") loadNote();
+        if (id === "history") loadHistory();
+      }
+      for (const tabs of document.querySelectorAll('[role="tablist"]')) {
+        const buttons = [...tabs.querySelectorAll('[role="tab"]')];
+        buttons.forEach((button, index) => {
+          button.onclick = () => selectTab(button.getAttribute("aria-controls"));
+          button.onkeydown = event => {
+            const next = { ArrowRight: (index + 1) % buttons.length,
+              ArrowLeft: (index + buttons.length - 1) % buttons.length, Home: 0, End: buttons.length - 1 }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            buttons[next].focus();
+            buttons[next].click();
+          };
+        });
+      }
+
+      function renderProblem(message) {
+        const p = current?.problem;
+        $("statement").hidden = !p;
+        $("tags").hidden = !p;
+        $("problem-message").hidden = !!p;
+        $("problem-message").textContent = message || "Fetch a batch of problems to start practicing.";
+        $("problem-title").textContent = p?.title ?? "No problem selected";
+        $("problem-number").textContent = p ? "Problem " + String(p.id).padStart(3, "0") : "Problem";
+        if (p) {
+          $("difficulty").textContent = p.difficulty;
+          $("difficulty").dataset.level = p.difficulty;
+          $("category").textContent = p.category;
+          $("description-text").textContent = p.description;
+          const examples = p.test_cases.slice(0, 2).map((test, index) => {
+            const card = el("article", "example");
+            card.append(el("h3", "", "Example " + (index + 1)), fields(test.assert_expr
+              ? [["Assertion", test.assert_expr]]
+              : [["Input", callText(p.func_name, test.args)], ["Expected", python(test.expected)]]));
+            return card;
+          });
+          $("examples").replaceChildren(...examples);
+        }
+        document.title = (p ? p.title + " · " : "") + "Daily Code Dojo";
+        $("description").scrollTop = 0;
+      }
+
+      function openProblem(problem, daily, message) {
+        ++selectionVersion;
+        if (editor && current) current.view = editor.saveViewState();
+        current = problem ? sessionFor(problem) : null;
+        $("daily").classList.toggle("active", daily);
+        $("bank").classList.toggle("active", !daily);
+        $("context").textContent = daily ? "Daily Challenge" : "Problem bank";
+        renderProblem(message);
+        syncEditor();
+        selectTab("description");
+        selectTab("results");
+        renderConsole();
+      }
+
+      async function openDaily() {
+        const version = ++selectionVersion;
+        try {
+          const p = await api("daily");
+          if (version === selectionVersion) openProblem(p, true);
+        } catch (error) {
+          if (version !== selectionVersion) return;
+          if (current) toast(error.message);
+          else openProblem(null, true, error.message + " Use Daily Challenge to retry.");
+        }
+      }
+      async function refreshStats() {
+        const version = ++statsVersion;
+        try {
+          const stats = await api("stats");
+          if (version !== statsVersion) return;
+          $("solved").textContent = stats.solved + "/" + stats.total;
+          $("streak").textContent = stats.streak;
+        } catch (error) { if (version === statsVersion) toast(error.message); }
+      }
+
+      function buttons() {
+        const invalid = !current || !current.code.trim() || !!current.busy;
+        $("run").disabled = invalid || !current.problem.test_cases.length;
+        $("submit").disabled = invalid;
+        $("reset").disabled = !current || current.code === current.problem.starter_code;
+        $("run").querySelector("span").textContent = current?.busy === "sample" ? "Running…" : "Run Sample";
+        $("submit").querySelector("span").textContent = current?.busy === "submit" ? "Submitting…" : "Submit";
+      }
+      function storeCode(value) {
+        if (current && current.code !== value) {
+          current.code = value;
+          writeLocal(draftKey(current.problem), value);
+          buttons();
+        }
+      }
+
+      function plainPosition() {
+        const source = $("source");
+        const before = source.value.slice(0, source.selectionStart);
+        showPosition(before.split("\n").length, before.length - before.lastIndexOf("\n"));
+      }
+      function showPosition(line, column) { $("cursor").textContent = "Ln " + line + ", Col " + column; }
+      function updateGutter() {
+        const count = $("source").value.split("\n").length;
+        if (Number($("gutter").dataset.count) !== count) {
+          $("gutter").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+          $("gutter").dataset.count = count;
+        }
+        $("gutter").scrollTop = $("source").scrollTop;
+      }
+      function syncEditor() {
+        if (editor) {
+          if (current && !current.model) {
+            current.model = window.monaco.editor.createModel(current.code, "python");
+            current.model.updateOptions({ tabSize: 4, insertSpaces: true });
+          }
+          editor.setModel(current?.model ?? null);
+          editor.updateOptions({ readOnly: !current });
+          if (current?.view) editor.restoreViewState(current.view);
+          const pos = editor.getPosition();
+          showPosition(pos?.lineNumber ?? 1, pos?.column ?? 1);
+        } else {
+          $("source").disabled = !current;
+          $("source").value = current?.code ?? "";
+          $("source").setSelectionRange(0, 0);
+          updateGutter();
+          plainPosition();
+        }
+        buttons();
+      }
+
+      function plainMode() {
+        $("editor-state").textContent = "Plain text editor";
+        $("editor-state").title = "Monaco could not load. You can still edit, run, and submit Python.";
+      }
+      function startMonaco() {
+        if (!window.require?.config) { plainMode(); return; }
+        const root = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/";
+        let workerURL;
+        window.MonacoEnvironment = {
+          getWorkerUrl() {
+            if (!workerURL) {
+              const bootstrap = "self.MonacoEnvironment = {baseUrl: " + JSON.stringify(root) + "};" +
+                "importScripts(" + JSON.stringify(root + "vs/base/worker/workerMain.js") + ");";
+              workerURL = URL.createObjectURL(new Blob([bootstrap], { type: "text/javascript" }));
+            }
+            return workerURL;
+          }
+        };
+        window.require.config({ paths: { vs: root + "vs" } });
+        window.require(["vs/editor/editor.main"], () => {
+          try {
+            $("monaco").hidden = false;
+            const hadFocus = document.activeElement === $("source");
+            const instance = window.monaco.editor.create($("monaco"), {
+              model: null, language: "python", theme: "vs-dark", fontSize: 14, automaticLayout: true,
+              fontFamily: 'Consolas, "Liberation Mono", monospace', lineHeight: 23,
+              minimap: { enabled: false }, scrollBeyondLastLine: false, lineNumbersMinChars: 3,
+              glyphMargin: false, folding: true, padding: { top: 16, bottom: 12 },
+              tabSize: 4, insertSpaces: true, ariaLabel: "Python source code"
+            });
+            editor = instance;
+            instance.onDidChangeModelContent(() => storeCode(instance.getValue()));
+            instance.onDidChangeCursorPosition(e => showPosition(e.position.lineNumber, e.position.column));
+            $("plain-editor").hidden = true;
+            $("editor-state").textContent = "Python editor";
+            syncEditor();
+            if (hadFocus) editor.focus();
+          } catch {
+            $("monaco").hidden = true;
+            $("plain-editor").hidden = false;
+            editor = null;
+            plainMode();
+            syncEditor();
+          }
+        }, plainMode);
+      }
+      $("monaco-loader").addEventListener("load", startMonaco, { once: true });
+      $("monaco-loader").addEventListener("error", plainMode, { once: true });
+      $("source").addEventListener("input", () => { storeCode($("source").value); updateGutter(); plainPosition(); });
+      $("source").addEventListener("scroll", () => { $("gutter").scrollTop = $("source").scrollTop; });
+      for (const type of ["keyup", "click", "select"]) $("source").addEventListener(type, plainPosition);
+
+      $("reset").onclick = () => $("confirm-reset").showModal();
+      $("cancel-reset").onclick = () => $("confirm-reset").close();
+      $("apply-reset").onclick = () => {
+        $("confirm-reset").close();
+        if (!current) return;
+        if (editor) {
+          editor.pushUndoStop();
+          editor.executeEdits("reset", [{ range: current.model.getFullModelRange(), text: current.problem.starter_code }]);
+          editor.pushUndoStop();
+          editor.focus();
+        } else {
+          storeCode(current.problem.starter_code);
+          syncEditor();
+          $("source").focus();
+        }
+      };
+
+      function renderNote() {
+        const note = current?.note;
+        const available = note && note.saved !== null;
+        const text = note?.draft ?? "";
+        if ($("note-text").value !== text) $("note-text").value = text;
+        $("note-text").disabled = !available;
+        $("save-note").disabled = !available || note.saving || text === note.saved;
+        $("retry-note").hidden = !note?.error || available;
+        $("note-status").textContent = !note ? "Choose a problem to take notes."
+          : note.error || (note.loading ? "Loading notes…" : note.saving ? "Saving…"
+          : text !== note.saved ? "Unsaved changes" : note.saved ? "Saved" : "");
+      }
+      async function loadNote() {
+        const session = current;
+        if (!session || session.note.loading || session.note.saved !== null) { renderNote(); return; }
+        const note = session.note;
+        note.loading = true;
+        note.error = "";
+        renderNote();
+        try {
+          const data = await api(problemPath(session, "note"));
+          note.saved = note.draft = data.content;
+        } catch (error) { note.error = error.message; }
+        finally {
+          note.loading = false;
+          if (current === session) renderNote();
+        }
+      }
+      $("retry-note").onclick = loadNote;
+      $("note-text").oninput = () => {
+        if (!current) return;
+        current.note.draft = $("note-text").value;
+        current.note.error = "";
+        renderNote();
+      };
+      $("save-note").onclick = async () => {
+        const session = current;
+        if (!session || session.note.saving || session.note.saved === null) return;
+        const note = session.note;
+        const content = note.draft;
+        note.saving = true;
+        note.error = "";
+        renderNote();
+        try {
+          const data = await api(problemPath(session, "note"), { content });
+          note.saved = data.content;
+          // A user can continue typing while a save is in flight.
+          if (note.draft === content) note.draft = data.content;
+          if (session === current) toast("Note saved.");
+        } catch (error) { note.error = error.message; }
+        finally { note.saving = false; if (current === session) renderNote(); }
+      };
+
+      function retryMessage(container, message, retry) {
+        const button = el("button", "button outline small", "Retry");
+        button.onclick = retry;
+        container.replaceChildren(el("p", "hint message", message), button);
+      }
+      const dateFormat = new Intl.DateTimeFormat("en-US", {
+        year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+      });
+      async function loadHistory() {
+        const session = current;
+        const target = $("attempts");
+        if (!session) { target.replaceChildren(el("p", "hint", "Choose a problem to see its submissions.")); return; }
+        const version = ++session.historyVersion;
+        target.replaceChildren(el("p", "hint", "Loading submissions…"));
+        const stillCurrent = () => session === current && version === session.historyVersion;
+        try {
+          const data = await api(problemPath(session, "history"));
+          if (!stillCurrent()) return;
+          const items = data.map(attempt => {
+            const item = el("details", "attempt");
+            const heading = el("summary");
+            const when = el("time");
+            when.dateTime = attempt.submitted_at;
+            when.textContent = dateFormat.format(new Date(attempt.submitted_at));
+            heading.append(el("strong", attempt.passed ? "green" : "red", attempt.passed ? "Accepted" : "Failed"),
+              el("span", "muted mono", Math.round(attempt.runtime_ms) + " ms"), when);
+            item.append(heading, el("pre", "", attempt.code));
+            return item;
+          });
+          target.replaceChildren(...(items.length ? items : [el("p", "hint", "No submissions yet. Submit your code to record an attempt.")]));
+        } catch (error) { if (stillCurrent()) retryMessage(target, error.message, loadHistory); }
+      }
+
+      function emptyState(symbol, title, message) {
+        const box = el("div", "empty-state");
+        const badge = el("span", "empty-icon");
+        badge.append(icon(symbol));
+        box.append(badge, el("strong", "", title), el("p", "", message));
+        return box;
+      }
+      function shortcut(keys, action) {
+        const label = el("span");
+        label.append(el("kbd", "", keys), document.createTextNode(" " + action));
+        return label;
+      }
+      function resultCase(session, row, expand) {
+        const card = el("details", "case");
+        card.open = expand;
+        const heading = el("summary");
+        heading.append(el("strong", "", "Test " + row.case),
+          el("span", row.passed ? "green" : "red", row.passed ? "Passed" : "Failed"));
+        card.append(heading);
+        const entries = [];
+        if (typeof row.input === "string") entries.push(["Assertion", row.input]);
+        else if (Array.isArray(row.input)) entries.push(["Input", callText(session.problem.func_name, row.input)]);
+        entries.push(["Expected", python(row.expected)], ["Actual", python(row.actual)]);
+        card.append(fields(entries));
+        if (row.error) card.append(el("pre", "red", row.error));
+        return card;
+      }
+      function renderConsole() {
+        const target = $("results");
+        const out = $("stdout");
+        const report = current?.report;
+        target.replaceChildren();
+        out.replaceChildren();
+        if (current?.busy) {
+          const waiting = emptyState("loader", current.busy === "submit" ? "Grading submission…" : "Running samples…", "Waiting for the Python runner.");
+          waiting.querySelector("svg").classList.add("spin");
+          target.append(waiting);
+        } else if (current?.runError) {
+          target.append(el("p", "message red", current.runError));
+        } else if (report) {
+          const rows = report.results;
+          const accepted = report.all_passed;
+          const sample = current.lastAction === "sample";
+          const title = sample ? (accepted ? "Samples passed" : "Samples failed") : (accepted ? "Accepted" : "Failed");
+          const receipt = el("div", "receipt");
+          receipt.append(el("strong", accepted ? "green" : "red", title),
+            el("span", "muted mono", rows.filter(row => row.passed).length + "/" + rows.length + " passed"),
+            el("span", "muted mono", Math.round(report.runtime_ms) + " ms"));
+          target.append(receipt);
+          if (report.error) target.append(el("pre", "message red", report.error));
+          if (report.warning) target.append(el("p", "message gold", report.warning));
+          if (report.exported_path) target.append(el("p", "message muted", "Exported to " + report.exported_path));
+          const firstFailure = rows.find(row => !row.passed);
+          rows.forEach(row => target.append(resultCase(current, row, row === firstFailure)));
+        } else {
+          const ready = emptyState("terminal", current ? "Ready to run" : "Waiting for a problem",
+            current ? "Run the sample tests or submit your solution." : "Open a daily challenge or choose a problem.");
+          if (current) {
+            const hints = el("div", "shortcuts");
+            hints.append(shortcut("Ctrl + Enter", "run"), shortcut("Ctrl + Shift + Enter", "submit"));
+            ready.append(hints);
+          }
+          target.append(ready);
+        }
+        if (report?.stdout) out.append(el("pre", "stdout", report.stdout));
+        else out.append(emptyState("terminal", "No console output",
+          "Output from print() appears here after a run."));
+        buttons();
+      }
+
+      async function evaluate(action) {
+        const session = current;
+        if (!session || session.busy || !session.code.trim()) return;
+        const sample = action === "sample";
+        const p = session.problem;
+        const cases = p.test_cases.slice(0, 2);
+        if (sample && !cases.length) return;
+        session.busy = action;
+        session.runError = "";
+        session.report = null;
+        selectTab("results");
+        renderConsole();
+        try {
+          session.report = sample
+            ? await api("run", { code: session.code, func_name: p.func_name, test_cases: cases })
+            : await api("submit", { problem_id: p.id, code: session.code });
+          session.lastAction = action;
+          if (!sample) {
+            refreshStats();
+            if ($("drawer").open) loadBank();
+            if (session === current && !$("history").hidden) loadHistory();
+          }
+        } catch (error) { session.runError = error.message; }
+        finally {
+          session.busy = "";
+          if (current === session) renderConsole();
+        }
+      }
+      $("run").onclick = () => evaluate("sample");
+      $("submit").onclick = () => evaluate("submit");
+      document.addEventListener("keydown", event => {
+        if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.altKey ||
+            event.isComposing || document.querySelector("dialog[open]") || event.target === $("note-text")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) evaluate(event.shiftKey ? "submit" : "sample");
+      }, true);
+
+      function renderBank() {
+        const needle = $("search").value.trim().toLowerCase();
+        const visible = bankRows.filter(p => (p.title + " " + p.category + " " + p.id).toLowerCase().includes(needle));
+        $("bank-count").textContent = visible.length + (visible.length === 1 ? " problem" : " problems");
+        const rows = visible.map(p => {
+          const row = el("button", "drawer-row");
+          if (current?.problem.id === p.id) { row.classList.add("current"); row.setAttribute("aria-current", "true"); }
+          const status = icon(p.is_solved ? "check" : "file", p.is_solved ? "green" : "muted");
+          const text = el("span", "grow");
+          text.append(el("strong", "", p.title), el("small", "", "#" + p.id + " · " + p.category));
+          const pill = el("span", "pill level", p.difficulty);
+          pill.dataset.level = p.difficulty;
+          row.setAttribute("aria-label", p.title + ", " + p.difficulty + ", " + (p.is_solved ? "Solved" : "Unsolved"));
+          row.append(status, text, pill);
+          row.onclick = () => { openProblem(p, false); $("drawer").close(); };
+          return row;
+        });
+        $("bank-list").replaceChildren(...(rows.length ? rows : [el("p", "hint", "No problems match these filters.")]));
+      }
+      let bankLoaded = false;
+      async function loadBank() {
+        const version = ++bankVersion;
+        bankLoaded = false;
+        $("bank-count").textContent = "Loading problems…";
+        $("bank-list").replaceChildren();
+        const filters = new URLSearchParams({ difficulty: $("difficulty-filter").value, status: $("status-filter").value });
+        try {
+          const data = await api("problems?" + filters);
+          if (version !== bankVersion) return;
+          bankRows = data;
+          bankLoaded = true;
+          renderBank();
+        } catch (error) {
+          if (version !== bankVersion) return;
+          $("bank-count").textContent = "";
+          retryMessage($("bank-list"), error.message, loadBank);
+        }
+      }
+      $("bank").onclick = () => {
+        if ($("drawer").open) { $("drawer").close(); return; }
+        $("drawer").showModal();
+        $("search").focus();
+        loadBank();
+      };
+      $("close-drawer").onclick = () => $("drawer").close();
+      $("drawer").addEventListener("click", event => {
+        if (event.target === $("drawer") && event.clientX < $("drawer").getBoundingClientRect().left) $("drawer").close();
+      });
+      $("search").oninput = () => { if (bankLoaded) renderBank(); };
+      $("difficulty-filter").onchange = loadBank;
+      $("status-filter").onchange = loadBank;
+      $("daily").onclick = openDaily;
+      $("fetch").onclick = async () => {
+        if (busyFetching) return;
+        busyFetching = true;
+        const fetchButton = $("fetch");
+        fetchButton.disabled = true;
+        fetchButton.setAttribute("aria-busy", "true");
+        fetchButton.firstElementChild.replaceWith(icon("loader", "spin"));
+        const version = selectionVersion;
+        try {
+          const data = await api("fetch", { limit: 10, offset: fetchOffset });
+          fetchOffset += 10;
+          writeLocal("mbpp-offset", String(fetchOffset));
+          toast(data.added ? "Added " + data.added + (data.added === 1 ? " problem." : " problems.")
+            : "No new problems were added from this batch.");
+          refreshStats();
+          if ($("drawer").open) loadBank();
+          if (!current && version === selectionVersion) openDaily();
+        } catch (error) { toast(error.message); }
+        finally {
+          busyFetching = false;
+          fetchButton.disabled = false;
+          fetchButton.removeAttribute("aria-busy");
+          fetchButton.firstElementChild.replaceWith(icon("plus"));
+        }
+      };
+
+      let fetchOffset = Number(readLocal("mbpp-offset"));
+      if (!Number.isSafeInteger(fetchOffset) || fetchOffset < 0) fetchOffset = 0;
+      const today = new Date();
+      $("today").dateTime = today.toLocaleDateString("en-CA");
+      $("today").textContent = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(today);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshStats(); });
+      renderConsole();
+      refreshStats();
+      openDaily();
+    })();
+  </script>
+</body>
+</html>

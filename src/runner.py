@@ -25,6 +25,8 @@ from types import ModuleType
 
 _STDOUT_LIMIT = 64 * 1024
 _REPORT_LIMIT = 4 * 1024 * 1024
+_TABLE_ROWS = 50
+_TABLE_COLUMNS = 20
 
 
 class _CappedOutput(io.FileIO):
@@ -47,11 +49,32 @@ def _error_message(exc: BaseException) -> str:
     return f"RuntimeError: {type(exc).__name__}: {exc}"
 
 
-def _snapshot(value: object) -> object:
+def _table_dimensions(value: object) -> tuple[int, int] | None:
+    if isinstance(value, list) and value and all(
+        isinstance(row, list) and row and all(cell is None or isinstance(cell, (str, bool, int, float)) for cell in row)
+        for row in value
+    ):
+        return len(value), max(len(row) for row in value)
+    if isinstance(value, dict) and value and all(isinstance(column, list) for column in value.values()):
+        rows = len(next(iter(value.values())))
+        if all(len(column) == rows for column in value.values()):
+            return rows, len(value)
+    return None
+
+
+def _snapshot(value: object, *, cap_table: bool = True) -> object:
     """Freeze the output before later calls can mutate it."""
+    dimensions = _table_dimensions(value) if cap_table else None
+    if dimensions is not None and (dimensions[0] > _TABLE_ROWS or dimensions[1] > _TABLE_COLUMNS):
+        return reprlib.repr(value)
     try:
         return json.loads(json.dumps(value, allow_nan=False))
     except (TypeError, ValueError, OverflowError, RecursionError):
+        # A cell with a non-JSON value, such as a Pandas timestamp, can still be shown as text in its table.
+        if dimensions is not None and isinstance(value, list):
+            return [[_snapshot(cell, cap_table=False) for cell in row] for row in value]
+        if dimensions is not None and isinstance(value, dict) and all(isinstance(key, str) for key in value):
+            return {key: [_snapshot(cell, cap_table=False) for cell in column] for key, column in value.items()}
         return reprlib.repr(value)
 
 
@@ -234,11 +257,12 @@ def _grade_case(number: int, case: dict, function: Callable, namespace: dict) ->
         else:
             if not isinstance(case.get("args"), list) or "expected" not in case:
                 raise ValueError("Expected an args list and an expected value.")
-            result.update(input=case["args"], expected=case["expected"])
-            actual = function(*_case_args(case))
             expected = case["expected"]
             mode = case.get("compare", "exact")
+            result.update(input=case["args"], expected=_snapshot(expected, cap_table=mode != "plot"), compare=mode)
+            actual = function(*_case_args(case))
             native = _native(actual)
+            result["actual"] = _snapshot(native, cap_table=mode != "plot")
             if mode == "plot":
                 result["passed"] = _plot_matches(actual, expected)
             elif mode == "allclose":
@@ -246,7 +270,6 @@ def _grade_case(number: int, case: dict, function: Callable, namespace: dict) ->
                 result["passed"] = _allclose(native, expected, np)
             else:
                 result["passed"] = bool(actual == expected)
-            result["actual"] = _snapshot(native)
     except BaseException as exc:
         # SystemExit and KeyboardInterrupt from a submission are failures too.
         result["error"] = _error_message(exc)

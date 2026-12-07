@@ -140,6 +140,18 @@
     .attempt pre, .case > pre { padding: 12px; font-size: 12px; }
     .plot-preview { padding: 0 12px 12px; }
     .plot-preview img { display: block; width: auto; height: auto; max-width: 100%; max-height: 320px; object-fit: contain; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+    .tabular-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; padding: 0 12px 12px; }
+    .tabular-panel { min-width: 0; }
+    .tabular-panel h3 { margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .tabular-scroll, .tabular-raw { border: 1px solid var(--line); border-radius: 6px; background: var(--page); }
+    .tabular-scroll { max-height: 270px; overflow: auto; }
+    .tabular-scroll table { width: max-content; min-width: 100%; border-spacing: 0; font: 11px/1.5 var(--mono); font-variant-numeric: tabular-nums; }
+    .tabular-scroll :is(th, td) { max-width: 22ch; padding: 3px 7px; text-align: left; vertical-align: top; overflow-wrap: anywhere; border-right: 1px solid var(--dim-line); border-bottom: 1px solid var(--dim-line); }
+    .tabular-scroll th { background: var(--raised); color: var(--muted); font-weight: 600; }
+    .tabular-scroll thead th { position: sticky; top: 0; }
+    .tabular-scroll .numeric { text-align: right; }
+    .tabular-scroll .cell-diff { background: #3a2426; color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+    .tabular-raw { padding: 7px; font-size: 12px; }
     .solution-actions { justify-content: flex-end; margin-bottom: 8px; }
     .solution-code { padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--well); font: 12px/1.65 var(--mono); white-space: pre; overflow: auto; tab-size: 4; }
     .stdout { font: 12px/1.7 var(--mono); color: #dadeda; }
@@ -2304,6 +2316,131 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
         label.append(el("kbd", "", keys), document.createTextNode(" " + action));
         return label;
       }
+
+      function isPlainObject(value) {
+        if (value === null || typeof value !== "object") return false;
+        const prototype = Object.getPrototypeOf(value);
+        return prototype === Object.prototype || prototype === null;
+      }
+
+      function matrixTable(value) {
+        if (!Array.isArray(value) || !value.length || !value.every(row => Array.isArray(row) && row.length &&
+          row.every(cell => cell === null || ["number", "boolean", "string"].includes(typeof cell)))) return null;
+        const width = value.reduce((largest, row) => Math.max(largest, row.length), 0);
+        return { kind: "matrix", columns: Array.from({ length: width }, (_, index) => index), rowCount: value.length,
+          cell: (row, column) => value[row]?.[column] };
+      }
+
+      function dataframeTable(value) {
+        if (!isPlainObject(value)) return null;
+        const columns = Object.keys(value);
+        if (!columns.length || !columns.every(column => Array.isArray(value[column]))) return null;
+        const rowCount = value[columns[0]].length;
+        if (!columns.every(column => value[column].length === rowCount)) return null;
+        return { kind: "dataframe", columns, rowCount,
+          cell: (row, column) => Object.hasOwn(value, column) ? value[column][row] : undefined };
+      }
+
+      function tabularResult(row, test) {
+        const compare = row.compare ?? test?.compare;
+        if (compare === "plot" || row.plot_image_base64) return null;
+        const expected = matrixTable(row.expected) || dataframeTable(row.expected);
+        const actual = matrixTable(row.actual) || dataframeTable(row.actual);
+        if (!expected && !actual) return null;
+        return { expected, actual: expected && actual?.kind !== expected.kind ? null : actual,
+          approximate: compare === "allclose" };
+      }
+
+      function cellText(value, rounded = true) {
+        if (value === undefined) return "Missing";
+        if (rounded && Number.isFinite(value) && !Number.isInteger(value)) {
+          return String(Number(Math.abs(value) < 1e-6 ? value.toPrecision(6) : value.toFixed(6)));
+        }
+        return typeof value === "number" ? String(value) : python(value);
+      }
+
+      function matchingCells(actual, expected, approximate) {
+        if (actual === expected) return true;
+        if (approximate && Number.isFinite(actual) && Number.isFinite(expected)) {
+          return Math.abs(actual - expected) <= 1e-8 + 1e-5 * Math.abs(expected);
+        }
+        if (Array.isArray(actual) && Array.isArray(expected)) {
+          return actual.length === expected.length && actual.every((value, index) =>
+            matchingCells(value, expected[index], approximate));
+        }
+        if (isPlainObject(actual) && isPlainObject(expected)) {
+          const keys = Object.keys(actual);
+          return keys.length === Object.keys(expected).length && keys.every(key =>
+            Object.hasOwn(expected, key) && matchingCells(actual[key], expected[key], approximate));
+        }
+        return false;
+      }
+
+      function markCellDiff(cell, expected) {
+        cell.classList.add("cell-diff");
+        cell.title = `Expected: ${expected}`;
+        cell.setAttribute("aria-label", `${cell.textContent}. ${cell.title}`);
+      }
+
+      function resultTablePanel(label, value, shape, reference = null, approximate = false) {
+        const panel = el("section", "tabular-panel");
+        panel.append(el("h3", "", label));
+        if (!shape) {
+          panel.append(el("pre", "tabular-raw", python(value)));
+          return panel;
+        }
+
+        const scroll = el("div", "tabular-scroll");
+        scroll.tabIndex = 0;
+        scroll.setAttribute("role", "region");
+        scroll.setAttribute("aria-label", `${label} table`);
+        const table = el("table");
+        const head = el("thead");
+        const titles = el("tr");
+        const corner = el("th", "numeric", "#");
+        corner.scope = "col";
+        titles.append(corner);
+        const columns = reference ? [...new Set([...reference.columns, ...shape.columns])] : shape.columns;
+        for (const column of columns) {
+          const header = el("th", shape.kind === "matrix" ? "numeric" : "", column);
+          header.scope = "col";
+          if (reference) {
+            if (!shape.columns.includes(column)) markCellDiff(header, `column ${column}`);
+            else if (!reference.columns.includes(column)) markCellDiff(header, "Missing column");
+          }
+          titles.append(header);
+        }
+        head.append(titles);
+        const body = el("tbody");
+        const rowCount = Math.max(shape.rowCount, reference?.rowCount ?? 0);
+        for (let index = 0; index < rowCount; index += 1) {
+          const row = el("tr");
+          const indexCell = el("th", "numeric", index);
+          indexCell.scope = "row";
+          if (reference) {
+            if (index >= shape.rowCount) markCellDiff(indexCell, `row ${index}`);
+            else if (index >= reference.rowCount) markCellDiff(indexCell, "Missing row");
+          }
+          row.append(indexCell);
+          for (const column of columns) {
+            const actual = shape.cell(index, column);
+            const cell = el("td", typeof actual === "number" ? "numeric" : "", cellText(actual));
+            if (reference) {
+              const expected = reference.cell(index, column);
+              if (!matchingCells(actual, expected, approximate)) {
+                markCellDiff(cell, cellText(expected, false));
+              }
+            }
+            row.append(cell);
+          }
+          body.append(row);
+        }
+        table.append(head, body);
+        scroll.append(table);
+        panel.append(scroll);
+        return panel;
+      }
+
       function resultCase(session, row, expand) {
         const card = el("details", "case");
         card.open = expand;
@@ -2312,13 +2449,20 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
           el("span", row.passed ? "green" : "red", row.passed ? "Passed" : "Failed"));
         card.append(heading);
         const entries = [];
+        const test = session.problem.test_cases[row.case - 1];
         if (typeof row.input === "string") entries.push(["Assertion", row.input]);
         else if (Array.isArray(row.input)) {
-          const test = session.problem.test_cases[row.case - 1];
           entries.push(["Input", callText(session.problem.func_name, row.input, test)]);
         }
-        entries.push(["Expected", python(row.expected)], ["Actual", python(row.actual)]);
-        card.append(fields(entries));
+        const tables = tabularResult(row, test);
+        if (!tables) entries.push(["Expected", python(row.expected)], ["Actual", python(row.actual)]);
+        if (entries.length) card.append(fields(entries));
+        if (tables) {
+          const comparison = el("div", "tabular-diff");
+          comparison.append(resultTablePanel("Expected", row.expected, tables.expected),
+            resultTablePanel("Actual", row.actual, tables.actual, tables.expected, tables.approximate));
+          card.append(comparison);
+        }
         if (row.plot_image_base64) {
           const preview = el("div", "plot-preview");
           const img = el("img");
@@ -2361,7 +2505,8 @@ if (sample) {
           if (report.warning) target.append(el("p", "message gold", report.warning));
           if (report.exported_path) target.append(el("p", "message muted", "Exported to " + report.exported_path));
           const firstFailure = rows.find(row => !row.passed);
-          const expanded = firstFailure || rows.find(row => row.plot_image_base64);
+          const expanded = firstFailure || rows.find(row => row.plot_image_base64) ||
+            rows.find(row => tabularResult(row, current.problem.test_cases[row.case - 1]));
           rows.forEach(row => target.append(resultCase(current, row, row === expanded)));
         } else {
           const ready = emptyState("terminal", current ? "Ready to run" : "Waiting for a problem",

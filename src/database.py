@@ -23,9 +23,16 @@ def _connection() -> Iterator[sqlite3.Connection]:
             yield db
 
 
+def _ensure_storage_dirs() -> Path:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    solutions_dir = DB_PATH.parent.parent / "solutions"
+    solutions_dir.mkdir(parents=True, exist_ok=True)
+    return solutions_dir
+
+
 def init_db() -> None:
     """Initialize storage and upgrade older databases without replacing rows."""
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _ensure_storage_dirs()
     with _connection() as db:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS problems (
@@ -313,8 +320,7 @@ def save_submission(problem_id: int, code: str, passed: bool, runtime_ms: float)
 
 def export_accepted_solution(problem: dict, code: str) -> Path:
     """Write a unique, Windows-compatible source file for a saved passing attempt."""
-    directory = DB_PATH.parent.parent / "solutions"
-    directory.mkdir(parents=True, exist_ok=True)
+    directory = _ensure_storage_dirs()
     slug = re.sub(r"[^A-Za-z0-9_-]+", "-", problem["slug"])[:80]
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     path = directory / f"{problem['id']}_{slug}_{timestamp}.py"

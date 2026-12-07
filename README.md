@@ -82,8 +82,8 @@ Start the server.
 python -m uvicorn server:app --reload
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Startup creates `data/dojo.db` and seeds the starter algorithm and data science exercises when the bank is empty. With an existing bank, startup adds missing data science seeds and backfills available starter reference solutions while preserving saved progress.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). A fresh clone includes `data/` and `solutions/` through their `.gitkeep` files. On first start, the server creates `data/dojo.db` and automatically seeds the starter Python and data science exercises. With an existing bank, startup adds missing data science seeds and backfills available starter reference solutions while preserving saved progress.
 
 ## Version Control Notes
 
-`.gitignore` excludes `data/`, `solutions/`, and `venv/`. The database and accepted-solution exports are local artifacts. Back them up separately if you want to move them to another machine.
+Git tracks the `.gitkeep` placeholders in `data/` and `solutions/`. `.gitignore` excludes the database, accepted-solution exports, and other contents of those directories, as well as `venv/`. Back up your local database and exports separately if you want to move them to another machine.

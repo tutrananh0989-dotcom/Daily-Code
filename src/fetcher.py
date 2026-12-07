@@ -198,10 +198,236 @@ SEED_PROBLEMS = (
 )
 
 
+def _science_seed(library: str, title: str, difficulty: str, signature: str,
+                  description: str, cases: list[tuple], solution: str) -> dict:
+    imports = {
+        "NumPy": "import numpy as np",
+        "Pandas": "import pandas as pd",
+        "Matplotlib": "import numpy as np\nimport matplotlib.pyplot as plt",
+        "Scikit-Learn": "import numpy as np\nfrom sklearn import linear_model, metrics, preprocessing",
+    }
+    problem = _seed(title, difficulty, f"Data Science - {library}", signature, description, cases, solution)
+    for field in ("starter_code", "reference_solution"):
+        problem[field] = imports[library] + "\n\n\n" + problem[field]
+    for case in problem["test_cases"]:
+        case["pandas_args" if library == "Pandas" else "numpy_args"] = True
+        case["compare"] = "plot" if library == "Matplotlib" else "allclose"
+    return problem
+
+
+DATA_SCIENCE_PROBLEMS = (
+    _science_seed(
+        "NumPy", "Column Sums", "Basic", "column_sums(matrix)",
+        "Return a one-dimensional array with the sum of each column in the two-dimensional input.",
+        [([[[1, 2], [3, 4]]], [4, 6]), ([[[0, -2, 5]]], [0, -2, 5]),
+         ([[[-1], [1], [2]]], [2])],
+        "return matrix.sum(axis=0)",
+    ),
+    _science_seed(
+        "NumPy", "Reshape a Vector", "Basic", "reshape_vector(values, rows)",
+        "Reshape the one-dimensional array into the requested number of rows in row-major order. "
+        "The input length is divisible by the positive row count.",
+        [([[1, 2, 3, 4, 5, 6], 2], [[1, 2, 3], [4, 5, 6]]),
+         ([[-3, 8, 0], 3], [[-3], [8], [0]]), ([[4, 2], 1], [[4, 2]])],
+        "return values.reshape(rows, -1)",
+    ),
+    _science_seed(
+        "NumPy", "Center Each Row", "Easy", "center_rows(matrix)",
+        "Subtract each row's mean from every value in that row. Return an array of the same shape.",
+        [([[[1, 3], [2, 6]]], [[-1, 1], [-2, 2]]), ([[[1, 1, 1]]], [[0, 0, 0]]),
+         ([[[-4, 0, 1], [2, 3, 4]]], [[-3, 1, 2], [-1, 0, 1]])],
+        "return matrix - matrix.mean(axis=1, keepdims=True)",
+    ),
+    _science_seed(
+        "NumPy", "Scale Columns by a Vector", "Easy", "scale_columns(matrix, weights)",
+        "Multiply each column of the matrix by its corresponding weight. Return the scaled matrix.",
+        [([[[1, 2], [3, 4]], [10, 0.5]], [[10, 1], [30, 2]]),
+         ([[[2, 4, 8]], [-1, 0, 2]], [[-2, 0, 16]]), ([[[-1], [2]], [3]], [[-3], [6]])],
+        "return matrix * weights",
+    ),
+    _science_seed(
+        "NumPy", "Clip Sensor Readings", "Easy", "clip_readings(values, low, high)",
+        "Replace values below low with low and values above high with high. Preserve the array shape.",
+        [([[-3, 0, 4, 9], 0, 5], [0, 0, 4, 5]), ([[[-2, 2], [8, 1]], -1, 2], [[-1, 2], [2, 1]]),
+         ([[2, 3], 2, 2], [2, 2])],
+        "return np.clip(values, low, high)",
+    ),
+    _science_seed(
+        "NumPy", "Pairwise Squared Distances", "Medium", "pairwise_squared_distances(a, b)",
+        "Rows in a and b represent points in the same number of dimensions. Return a matrix where "
+        "entry (i, j) is the squared Euclidean distance between row i of a and row j of b.",
+        [([[[0, 0], [1, 2]], [[1, 0], [1, 2]]], [[1, 5], [4, 0]]),
+         ([[[2]], [[0], [5], [2]]], [[4, 9, 0]]), ([[[1, 1], [-1, -1]], [[0, 0]]], [[2], [2]])],
+        "return ((a[:, None, :] - b[None, :, :]) ** 2).sum(axis=2)",
+    ),
+    _science_seed(
+        "NumPy", "Matrix Multiplication", "Medium", "multiply_matrices(left, right)",
+        "Return the matrix product left @ right. The columns of left match the rows of right.",
+        [([[[1, 2], [3, 4]], [[2, 0], [1, 2]]], [[4, 4], [10, 8]]),
+         ([[[1, 2, 3]], [[2], [1], [-1]]], [[1]]),
+         ([[[1], [-2]], [[4, 0]]], [[4, 0], [-8, 0]])],
+        "return left @ right",
+    ),
+    _science_seed(
+        "NumPy", "Boolean Aggregation", "Medium", "count_in_range(matrix, low, high)",
+        "Count the entries in each row that belong to the inclusive interval from low to high.",
+        [([[[1, 3, 5], [0, 2, 9]], 1, 3], [2, 1]),
+         ([[[-2, 0], [0, 0]], 0, 0], [1, 2]), ([[[7, 8, 9]], 0, 1], [0])],
+        "return ((matrix >= low) & (matrix <= high)).sum(axis=1)",
+    ),
+    _science_seed(
+        "Pandas", "Filter & Derived Column", "Basic", "filter_and_double(frame, threshold)",
+        "Keep rows where value is at least threshold. Preserve their order and all input columns, "
+        "and add a doubled column equal to twice value. Return the resulting DataFrame.",
+        [([{"item": ["a", "b", "c"], "value": [2, 5, 3]}, 3],
+          {"item": ["b", "c"], "value": [5, 3], "doubled": [10, 6]}),
+         ([{"item": ["x"], "value": [1]}, 2], {"item": [], "value": [], "doubled": []}),
+         ([{"item": ["a", "b"], "value": [-2, 1]}, -2],
+          {"item": ["a", "b"], "value": [-2, 1], "doubled": [-4, 2]})],
+        """
+        filtered = frame.loc[frame["value"] >= threshold]
+        return filtered.assign(doubled=filtered["value"] * 2)
+        """,
+    ),
+    _science_seed(
+        "Pandas", "GroupBy & Multi-Metric Summary", "Easy", "summarize_groups(frame)",
+        "Group by category and return a DataFrame with columns category, mean, and count, sorted by category. "
+        "Compute the mean and non-missing count of value in each group.",
+        [([{"category": ["b", "a", "b"], "value": [2, 9, 4]}],
+          {"category": ["a", "b"], "mean": [9, 3], "count": [1, 2]}),
+         ([{"category": ["x", "x", "x"], "value": [1, None, 2]}],
+          {"category": ["x"], "mean": [1.5], "count": [2]}),
+         ([{"category": ["c", "a", "c"], "value": [None, -2, None]}],
+          {"category": ["a", "c"], "mean": [-2, None], "count": [1, 0]})],
+        'return frame.groupby("category", as_index=False)["value"].agg(mean="mean", count="count")',
+    ),
+    _science_seed(
+        "Pandas", "Missing Value Imputation", "Medium", "impute_medians(frame)",
+        "Fill missing values in each numeric column with that column's median. Preserve non-missing values, "
+        "row order, and all non-numeric columns. Leave missing values in place when no median exists.",
+        [([{"a": [1, None, 5], "label": ["x", None, "z"]}],
+          {"a": [1, 3, 5], "label": ["x", None, "z"]}),
+         ([{"a": [None, 2, 3], "b": [5, None, 9]}], {"a": [2.5, 2, 3], "b": [5, 7, 9]}),
+         ([{"label": ["x", None], "a": [None, None], "b": [3, 4]}],
+          {"label": ["x", None], "a": [None, None], "b": [3, 4]})],
+        """
+        medians = frame.select_dtypes(include="number").median()
+        return frame.fillna(medians)
+        """,
+    ),
+    _science_seed(
+        "Pandas", "DataFrame Merge & Top-N Ranking", "Medium", "rank_matches(items, scores, k)",
+        "Inner-join items (id, name) and scores (id, score) on id. Return the first k rows, ordered by "
+        "descending score and ascending id for ties, with columns id, name, and score.",
+        [([{"id": [1, 2, 3], "name": ["a", "b", "c"]}, {"id": [2, 3, 4], "score": [7, 9, 20]}, 1],
+          {"id": [3], "name": ["c"], "score": [9]}),
+         ([{"id": [2, 1], "name": ["b", "a"]}, {"id": [2, 1], "score": [4, 4]}, 3],
+          {"id": [1, 2], "name": ["a", "b"], "score": [4, 4]}),
+         ([{"id": [1], "name": ["a"]}, {"id": [9], "score": [12]}, 2], {"id": [], "name": [], "score": []})],
+        """
+        joined = pd.merge(items, scores, on="id", how="inner")
+        return joined.sort_values(["score", "id"], ascending=[False, True]).head(k)
+        """,
+    ),
+    _science_seed(
+        "Matplotlib", "Multi-Line Trend Plot", "Basic", "trend_plot(x, series_a, series_b)",
+        "Create one Axes with plt.subplots(). Plot the two series against x in input order, label them A and B, "
+        "set the title to Trends, x label to Time, and y label to Value. Show the legend and return the Axes.",
+        [([[0, 1, 2], [1, 2, 3], [3, 2, 1]],
+          {"title": "Trends", "xlabel": "Time", "ylabel": "Value", "num_lines": 2,
+           "line_y": [[1, 2, 3], [3, 2, 1]], "has_legend": True}),
+         ([[1], [4], [-1]], {"title": "Trends", "xlabel": "Time", "ylabel": "Value", "num_lines": 2,
+                             "line_y": [[4], [-1]], "has_legend": True}),
+         ([[2, 5], [0, 0.5], [-2, 5]], {"title": "Trends", "xlabel": "Time", "ylabel": "Value", "num_lines": 2,
+                                        "line_y": [[0, 0.5], [-2, 5]], "has_legend": True})],
+        """
+        fig, ax = plt.subplots()
+        ax.plot(x, series_a, label="A")
+        ax.plot(x, series_b, label="B")
+        ax.set(title="Trends", xlabel="Time", ylabel="Value")
+        ax.legend()
+        return ax
+        """,
+    ),
+    _science_seed(
+        "Matplotlib", "Category Bar Chart", "Easy", "category_bars(categories, values)",
+        "Plot a vertical bar for each category and value in input order. Set the title to Category Totals "
+        "and the y-axis label to Total. Return the Axes.",
+        [([["A", "B"], [2, 5]], {"title": "Category Totals", "ylabel": "Total", "bar_heights": [2, 5]}),
+         ([["One"], [-3]], {"title": "Category Totals", "ylabel": "Total", "bar_heights": [-3]}),
+         ([["X", "Y", "Z"], [0, 1.5, 4]], {"title": "Category Totals", "ylabel": "Total", "bar_heights": [0, 1.5, 4]})],
+        """
+        fig, ax = plt.subplots()
+        ax.bar(categories, values)
+        ax.set(title="Category Totals", ylabel="Total")
+        return ax
+        """,
+    ),
+    _science_seed(
+        "Matplotlib", "Normalized Signal Overlay", "Medium", "signal_overlay(values)",
+        "Plot the raw signal and then its min-max normalization against zero-based sample indices. "
+        "Use zeros for a constant signal. Set the title to Signal Overlay, label the curves Raw and Normalized, "
+        "show the legend, and return the Axes. The signal is non-empty.",
+        [([[2, 4, 6]], {"title": "Signal Overlay", "num_lines": 2, "line_y": [[2, 4, 6], [0, 0.5, 1]], "has_legend": True}),
+         ([[5, 5]], {"title": "Signal Overlay", "num_lines": 2, "line_y": [[5, 5], [0, 0]], "has_legend": True}),
+         ([[-2, 2, -1]], {"title": "Signal Overlay", "num_lines": 2, "line_y": [[-2, 2, -1], [0, 1, 0.25]], "has_legend": True})],
+        """
+        span = np.ptp(values.astype(float))
+        normalized = (values - values.min()) / span if span else np.zeros_like(values)
+        fig, ax = plt.subplots()
+        ax.plot(values, label="Raw")
+        ax.plot(normalized, label="Normalized")
+        ax.set_title("Signal Overlay")
+        ax.legend()
+        return ax
+        """,
+    ),
+    _science_seed(
+        "Scikit-Learn", "StandardScaler Feature Scaling", "Basic", "scale_test_features(X_train, X_test)",
+        "Fit preprocessing.StandardScaler on X_train only. Return the transformed X_test as a two-dimensional array.",
+        [([[[0, 10], [2, 14]], [[1, 12], [3, 16]]], [[0, 0], [2, 2]]),
+         ([[[4], [4]], [[3], [8]]], [[-1], [4]]),
+         ([[[-1, 0], [1, 2]], [[-1, 3]]], [[-1, 2]])],
+        "return preprocessing.StandardScaler().fit(X_train).transform(X_test)",
+    ),
+    _science_seed(
+        "Scikit-Learn", "Ridge Regression Prediction & RMSE", "Medium", "ridge_rmse(X_train, y_train, X_test, y_test)",
+        "Fit linear_model.Ridge(alpha=1.0) on the training features and targets. Predict X_test and return "
+        "the root mean squared error against y_test as a scalar.",
+        [([[[0], [1], [2]], [0, 2, 4], [[0], [3]], [0, 6]], 10**0.5 / 3),
+         ([[[0], [4], [6]], [5, 5, 5], [[1], [2]], [4, 6]], 1.0),
+         ([[[-1, 0], [1, 0], [0, -1], [0, 1]], [-2, 2, -3, 3], [[3, 1], [0, 2]], [6, 0]], 8**0.5)],
+        """
+        model = linear_model.Ridge(alpha=1.0).fit(X_train, y_train)
+        return np.sqrt(metrics.mean_squared_error(y_test, model.predict(X_test)))
+        """,
+    ),
+    _science_seed(
+        "Scikit-Learn", "Logistic Classification Accuracy", "Medium",
+        "logistic_accuracy(X_train, y_train, X_test, y_test)",
+        "Fit linear_model.LogisticRegression(max_iter=500) on the training set, then return the fraction of "
+        "correct predictions on X_test against y_test.",
+        [([[[-3], [-1], [1], [3]], [0, 0, 1, 1], [[-2], [2]], [0, 1]], 1.0),
+         ([[[-3], [-1], [1], [3]], ["low", "low", "high", "high"],
+           [[-4], [-2], [2], [4]], ["low", "high", "high", "high"]], 0.75),
+         ([[[-2, 0], [-1, 1], [1, 1], [2, 0]], [1, 1, 0, 0], [[-3, 1], [3, 0], [1, 0]], [0, 0, 1]], 1 / 3)],
+        """
+        model = linear_model.LogisticRegression(max_iter=500).fit(X_train, y_train)
+        return metrics.accuracy_score(y_test, model.predict(X_test))
+        """,
+    ),
+)
+
+
+def seed_data_science_problems() -> int:
+    """Add missing library exercises while preserving existing problems and progress."""
+    return sum(upsert_problem(problem) for problem in DATA_SCIENCE_PROBLEMS)
+
+
 def seed_initial_problems() -> int:
-    """Create the schema if necessary and insert two exercises per level."""
+    """Create the schema if necessary and insert the starter curriculum."""
     init_db()
-    return sum(upsert_problem(problem) for problem in SEED_PROBLEMS)
+    return sum(upsert_problem(problem) for problem in SEED_PROBLEMS) + seed_data_science_problems()
 
 
 def _text(value: object) -> str:

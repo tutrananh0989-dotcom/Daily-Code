@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from src import database
-from src.fetcher import SEED_PROBLEMS, fetch_from_huggingface_mbpp, seed_initial_problems
+from src.fetcher import SEED_PROBLEMS, fetch_from_huggingface_mbpp, seed_data_science_problems, seed_initial_problems
 from src.runner import evaluate_code
 
 
@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 ProblemId = Annotated[int, Field(gt=0, le=2**63 - 1)]
 Difficulty = Literal["All", "Basic", "Easy", "Medium", "Hard"]
 Status = Literal["All", "Unsolved", "Solved"]
+Track = Literal["All", "Algorithms", "Data Science", "NumPy", "Pandas", "Matplotlib", "Scikit-Learn"]
 
 
 class FetchRequest(BaseModel):
@@ -36,6 +37,9 @@ class AssertionCase(BaseModel):
 class ArgumentCase(BaseModel):
     args: list[Any]
     expected: Any = Field(...)
+    numpy_args: bool = False
+    pandas_args: bool = False
+    compare: Literal["exact", "allclose", "plot"] = "exact"
 
 
 class RunRequest(BaseModel):
@@ -83,6 +87,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         seed_initial_problems()
     else:
         database.backfill_reference_solutions(SEED_PROBLEMS)
+        seed_data_science_problems()
     yield
 
 
@@ -124,9 +129,8 @@ def daily() -> dict | None:
 
 
 @app.get("/api/problems")
-def problems(difficulty: Difficulty = "All", status: Status = "All") -> list[dict]:
-    # get_problem_bank is the existing two-filter version of get_all_problems.
-    return database.get_problem_bank(difficulty, status)
+def problems(difficulty: Difficulty = "All", status: Status = "All", track: Track = "All") -> list[dict]:
+    return database.get_problem_bank(difficulty, status, track)
 
 
 @app.get("/api/roadmap")

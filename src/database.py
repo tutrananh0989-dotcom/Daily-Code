@@ -131,10 +131,12 @@ def get_all_problems(difficulty: str = "All") -> list[dict]:
         return [_problem_dict(row) for row in db.execute(query + " ORDER BY id", params)]
 
 
-def get_problem_bank(difficulty: str = "All", status: str = "All") -> list[dict]:
-    """Filter the bank by difficulty and whether any submission ever passed."""
+def get_problem_bank(difficulty: str = "All", status: str = "All", track: str = "All") -> list[dict]:
+    """Filter the bank by difficulty, solved status, and curriculum track."""
     if status not in ("All", "Unsolved", "Solved"):
         raise ValueError("Status must be All, Unsolved, or Solved.")
+    if track not in ("All", "Algorithms", "Data Science", "NumPy", "Pandas", "Matplotlib", "Scikit-Learn"):
+        raise ValueError("Unknown problem track.")
     with _connection() as db:
         rows = db.execute("""
             WITH solved AS (
@@ -145,8 +147,13 @@ def get_problem_bank(difficulty: str = "All", status: str = "All") -> list[dict]
             LEFT JOIN solved AS s ON s.problem_id = p.id
             WHERE (:difficulty = 'All' OR p.difficulty = :difficulty)
               AND (:status = 'All' OR (s.problem_id IS NOT NULL) = (:status = 'Solved'))
+              AND (:track = 'All'
+                OR (:track = 'Algorithms' AND trim(p.category) NOT LIKE 'Data Science%')
+                OR (:track = 'Data Science' AND trim(p.category) LIKE 'Data Science%')
+                OR (:track IN ('NumPy', 'Pandas', 'Matplotlib', 'Scikit-Learn')
+                    AND trim(p.category) = ('Data Science - ' || :track) COLLATE NOCASE))
             ORDER BY p.id
-        """, {"difficulty": difficulty, "status": status})
+        """, {"difficulty": difficulty, "status": status, "track": track})
         return [
             {**_problem_dict(row), "is_solved": bool(row["is_solved"])}
             for row in rows
@@ -157,7 +164,7 @@ _ROADMAP_STAGES = (
     (1, "Python Core & Strings", "Practice Python fundamentals with strings, arrays, and arithmetic."),
     (2, "Hash Maps, Sets & Structures", "Use dictionaries, sets, stacks, queues, and linked lists to organize data."),
     (3, "Core Algorithms", "Work through searching, sorting, recursion, and algorithms for trees and graphs."),
-    (4, "NumPy & Vectorization", "Practice array operations and vectorized approaches to data science problems."),
+    (4, "Data Science Libraries", "Work with arrays, tables, charts, and machine learning using NumPy, Pandas, Matplotlib, and Scikit-Learn."),
 )
 _ROADMAP_CATEGORY_PATTERNS = (
     (2, re.compile(r"\b(?:hash (?:maps?|tables?)|sets?|dictionar(?:y|ies)|stacks?|queues?|linked lists?)\b")),

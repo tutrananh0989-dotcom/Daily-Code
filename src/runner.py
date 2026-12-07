@@ -12,6 +12,7 @@ import json
 import math
 import os
 import reprlib
+import site
 import subprocess
 import sys
 import tempfile
@@ -53,6 +54,98 @@ def _snapshot(value: object) -> object:
         return reprlib.repr(value)
 
 
+def _axes(value: object):
+    axes_type = getattr(sys.modules.get("matplotlib.axes"), "Axes", ())
+    figure_type = getattr(sys.modules.get("matplotlib.figure"), "Figure", ())
+    if isinstance(value, axes_type):
+        return value
+    if isinstance(value, figure_type) and value.axes:
+        return value.axes[0]
+    return None
+
+
+def _native(value: object) -> object:
+    """Convert scientific results into data the grading report can serialize."""
+    pd = sys.modules.get("pandas")
+    if pd is not None:
+        if isinstance(value, pd.DataFrame):
+            return _native(value.to_dict(orient="list"))
+        if isinstance(value, pd.Series):
+            return _native(value.tolist())
+        if value is pd.NA or value is pd.NaT:
+            return None
+    np = sys.modules.get("numpy")
+    if np is not None:
+        if isinstance(value, np.ndarray):
+            return _native(value.tolist())
+        if isinstance(value, np.floating):
+            value = float(value)
+        elif isinstance(value, np.generic):
+            value = value.item()
+    ax = _axes(value)
+    if ax is not None:
+        return {"title": ax.get_title(), "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(),
+                "lines": len(ax.lines), "bars": len(ax.patches)}
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _native(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_native(item) for item in value]
+    return value
+
+
+def _allclose(actual, expected, np) -> bool:
+    """Compare matching table and array shapes, allowing tolerance only for numbers."""
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(
+            _allclose(actual[key], expected[key], np) for key in expected
+        )
+    if isinstance(actual, list) and isinstance(expected, list):
+        return len(actual) == len(expected) and all(_allclose(a, b, np) for a, b in zip(actual, expected))
+    if type(actual) in (int, float) and type(expected) in (int, float):
+        return bool(np.isclose(actual, expected))
+    return type(actual) is type(expected) and actual == expected
+
+
+def _plot_matches(value: object, expected: dict) -> bool:
+    import numpy as np
+    from matplotlib.container import BarContainer
+
+    ax = _axes(value)
+    if ax is None or not isinstance(expected, dict):
+        return False
+
+    def same_numeric_data(actual, wanted) -> bool:
+        try:
+            actual, wanted = np.asarray(actual, dtype=float), np.asarray(wanted, dtype=float)
+        except (TypeError, ValueError):
+            return False
+        return actual.shape == wanted.shape and bool(np.allclose(actual, wanted, equal_nan=True))
+
+    labels = {"title": ax.get_title(), "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(),
+              "num_lines": len(ax.lines), "has_legend": ax.get_legend() is not None}
+    if any(labels[key] != expected[key] for key in labels.keys() & expected.keys()):
+        return False
+    if "line_y" in expected:
+        actual_lines = [line.get_ydata() for line in ax.lines]
+        wanted = expected["line_y"]
+        if not isinstance(wanted, list):
+            return False
+        if len(actual_lines) == 1 and wanted and not isinstance(wanted[0], list):
+            wanted = [wanted]
+        if len(actual_lines) != len(wanted) or not all(
+            same_numeric_data(actual, line) for actual, line in zip(actual_lines, wanted)
+        ):
+            return False
+    if "bar_heights" in expected:
+        heights = [bar.get_height() for container in ax.containers if isinstance(container, BarContainer)
+                   for bar in container.patches]
+        if not same_numeric_data(heights, expected["bar_heights"]):
+            return False
+    return True
+
+
 def _run_assertion(source: str, namespace: dict) -> None:
     """Accept the single assert statement stored by the problem fetcher."""
     tree = ast.parse(source.strip(), filename="<test>")
@@ -83,9 +176,25 @@ def _grade_case(number: int, case: dict, function: Callable, namespace: dict) ->
             if not isinstance(case.get("args"), list) or "expected" not in case:
                 raise ValueError("Expected an args list and an expected value.")
             result.update(input=case["args"], expected=case["expected"])
-            actual = function(*deepcopy(case["args"]))
-            result["passed"] = bool(actual == case["expected"])
-            result["actual"] = _snapshot(actual)
+            args = deepcopy(case["args"])
+            if case.get("pandas_args"):
+                import pandas as pd
+                args = [pd.DataFrame(arg) if isinstance(arg, dict) else arg for arg in args]
+            if case.get("numpy_args"):
+                import numpy as np
+                args = [np.asarray(arg) if isinstance(arg, list) else arg for arg in args]
+            actual = function(*args)
+            expected = case["expected"]
+            mode = case.get("compare", "exact")
+            native = _native(actual)
+            if mode == "plot":
+                result["passed"] = _plot_matches(actual, expected)
+            elif mode == "allclose":
+                import numpy as np
+                result["passed"] = _allclose(native, expected, np)
+            else:
+                result["passed"] = bool(actual == expected)
+            result["actual"] = _snapshot(native)
     except BaseException as exc:
         # SystemExit and KeyboardInterrupt from a submission are failures too.
         result["error"] = _error_message(exc)
@@ -94,6 +203,7 @@ def _grade_case(number: int, case: dict, function: Callable, namespace: dict) ->
 
 def _worker() -> None:
     """Load and execute the submission only in the child interpreter."""
+    os.environ.setdefault("MPLBACKEND", "Agg")
     sys.stdout = io.TextIOWrapper(
         _CappedOutput(1, "wb", closefd=False), encoding="utf-8", write_through=True
     )
@@ -102,6 +212,7 @@ def _worker() -> None:
     error = None
     try:
         request = json.loads(Path("request.json").read_text(encoding="utf-8"))
+        sys.path.extend(request.get("library_paths", []))
         module = ModuleType("submission")
         sys.modules[module.__name__] = module
         source = compile(request["code"], "<submission>", "exec", dont_inherit=True)
@@ -125,7 +236,7 @@ def _worker() -> None:
 
 
 def evaluate_code(
-    user_code: str, func_name: str, test_cases: list[dict], timeout_sec: float = 2.0
+    user_code: str, func_name: str, test_cases: list[dict], timeout_sec: float | None = None
 ) -> dict:
     """Grade one submission under a single wall-clock limit, including startup.
 
@@ -141,10 +252,21 @@ def evaluate_code(
     try:
         if not isinstance(test_cases, list) or not test_cases:
             raise ValueError("Provide a nonempty list of test cases.")
+        uses_libraries = any(isinstance(case, dict) and (
+            case.get("numpy_args") or case.get("pandas_args") or case.get("compare") in ("allclose", "plot")
+        ) for case in test_cases)
+        if timeout_sec is None:
+            timeout_sec = 15.0 if uses_libraries else 2.0
         if not math.isfinite(timeout_sec) or timeout_sec <= 0:
             raise ValueError("timeout_sec must be finite and positive.")
 
         request = {"code": user_code, "func_name": func_name, "cases": test_cases}
+        if uses_libraries:
+            # The isolated worker skips site startup. Add the parent's installed package directories only.
+            library_paths = site.getsitepackages()
+            if site.ENABLE_USER_SITE:
+                library_paths.append(site.getusersitepackages())
+            request["library_paths"] = [path for path in sys.path if path in library_paths]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "request.json").write_text(
@@ -154,6 +276,8 @@ def evaluate_code(
             keys = ("SYSTEMROOT", "WINDIR", "PATH", "LANG", "LC_ALL")
             env = {key: os.environ[key] for key in keys if key in os.environ}
             env.update(TEMP=directory, TMP=directory, TMPDIR=directory)
+            if uses_libraries:
+                env.update(MPLCONFIGDIR=directory, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
             with tempfile.TemporaryFile() as output:
                 start = time.perf_counter()
                 try:

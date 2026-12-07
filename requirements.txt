@@ -1,3 +1,7 @@
 streamlit
 requests
 streamlit-ace
+numpy
+pandas
+matplotlib
+scikit-learn

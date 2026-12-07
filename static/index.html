@@ -147,6 +147,15 @@
     #analytics { width: min(580px, calc(100% - 24px)); max-height: 88dvh; margin: auto; padding: 22px; border-radius: 14px; overflow: auto; }
     #analytics h2 { font-size: 20px; font-weight: 650; }
     #analytics h3 { margin-bottom: 10px; font-weight: 600; }
+    #ds-guides { width: min(660px, calc(100% - 24px)); max-height: 88dvh; margin: auto; padding: clamp(14px, 4vw, 24px); border-radius: 14px; overflow: auto; }
+    #ds-guides h2 { font-size: 22px; font-weight: 650; }
+    #ds-guides .tabs { flex-wrap: wrap; gap: 0 16px; padding: 0; margin-top: 8px; }
+    .ds-guide { display: grid; gap: 15px; margin-top: 16px; }
+    .ds-guide .section-title { margin-bottom: 7px; }
+    .ds-guide dl { margin: 0; }
+    .ds-guide dt { color: var(--ink); font-weight: 600; font-size: 13px; }
+    .ds-guide dd { color: var(--muted); margin: 2px 0 8px; font-size: 13px; }
+    .ds-guide .row { flex-wrap: wrap; }
     #analytics section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
     #activity-grid { display: grid; grid-template-rows: repeat(7, 15px); grid-template-columns: 28px; grid-auto-columns: minmax(0, 15px); gap: 3px; }
     #activity-grid small, #activity-range { color: var(--muted); font: 11px/15px var(--mono); }
@@ -189,7 +198,8 @@
     .filters input, .filters select { width: 100%; padding: 8px 10px; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
     .filters label { display: block; flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
     .filters select { margin-top: 4px; }
-    .filters .row { margin-top: 10px; }
+    .filters .row { margin-top: 10px; flex-wrap: wrap; }
+    .filters .row label { flex-basis: 95px; }
     .bank-body { padding: 15px 18px; overflow-y: auto; }
     .bank-body .hint { margin-bottom: 9px; }
     .drawer-row { width: 100%; padding: 12px 10px; gap: 10px; text-align: left; border: 1px solid transparent; border-bottom-color: var(--dim-line); border-radius: 7px; }
@@ -655,6 +665,7 @@
 </button>
         <button id="bank" class="button ghost" aria-haspopup="dialog" aria-controls="drawer"><i data-icon="bank"></i>Problems</button>
         <button id="open-roadmap" class="button ghost" aria-haspopup="dialog" aria-controls="roadmap">Roadmap</button>
+        <button id="open-ds-guides" class="button ghost" aria-haspopup="dialog" aria-controls="ds-guides">DS Library Guides</button>
         <button id="mock-interview" class="button ghost" aria-haspopup="dialog" aria-controls="interview-setup">Mock Interview</button>
         <button id="fetch" class="button outline"><i data-icon="plus"></i><span>Fetch +10 Problems</span></button>
       </nav>
@@ -804,9 +815,28 @@
       <div class="row">
         <label>Difficulty<select id="difficulty-filter"><option>All</option><option>Basic</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
         <label>Status<select id="status-filter"><option>All</option><option>Unsolved</option><option>Solved</option></select></label>
+        <label>Track<select id="track-filter"><option>All</option><option>Algorithms</option><option>Data Science</option><optgroup label="Data Science Libraries"><option>NumPy</option><option>Pandas</option><option>Matplotlib</option><option>Scikit-Learn</option></optgroup></select></label>
       </div>
     </div>
     <div class="bank-body"><p class="hint" id="bank-count" role="status"></p><div id="bank-list"></div></div>
+  </dialog>
+  <dialog id="ds-guides" class="overlay" aria-labelledby="ds-guides-title">
+    <header class="row spaced">
+      <h2 id="ds-guides-title">DS Library Guides</h2>
+      <form method="dialog"><button class="button ghost" aria-label="Close library guides" autofocus><i data-icon="close"></i></button></form>
+    </header>
+    <div class="tabs" role="tablist" aria-label="Data science libraries">
+      <button type="button" class="tab" role="tab" id="tab-guide-numpy" aria-selected="true" aria-controls="guide-numpy">NumPy</button>
+      <button type="button" class="tab" role="tab" id="tab-guide-pandas" aria-selected="false" aria-controls="guide-pandas" tabindex="-1">Pandas</button>
+      <button type="button" class="tab" role="tab" id="tab-guide-matplotlib" aria-selected="false" aria-controls="guide-matplotlib" tabindex="-1">Matplotlib</button>
+      <button type="button" class="tab" role="tab" id="tab-guide-sklearn" aria-selected="false" aria-controls="guide-sklearn" tabindex="-1">Scikit-Learn</button>
+      <button type="button" class="tab" role="tab" id="tab-guide-next" aria-selected="false" aria-controls="guide-next" tabindex="-1">Next Steps</button>
+    </div>
+    <section class="ds-guide" role="tabpanel" id="guide-numpy" aria-labelledby="tab-guide-numpy" tabindex="0"></section>
+    <section class="ds-guide" role="tabpanel" id="guide-pandas" aria-labelledby="tab-guide-pandas" tabindex="0" hidden></section>
+    <section class="ds-guide" role="tabpanel" id="guide-matplotlib" aria-labelledby="tab-guide-matplotlib" tabindex="0" hidden></section>
+    <section class="ds-guide" role="tabpanel" id="guide-sklearn" aria-labelledby="tab-guide-sklearn" tabindex="0" hidden></section>
+    <section class="ds-guide" role="tabpanel" id="guide-next" aria-labelledby="tab-guide-next" tabindex="0" hidden></section>
   </dialog>
   <dialog id="roadmap" class="overlay" aria-labelledby="roadmap-title">
     <header class="row spaced">
@@ -1037,7 +1067,17 @@
         }
         return JSON.stringify(value);
       }
-      function callText(name, args) { return name + "(" + args.map(python).join(", ") + ")"; }
+      function callText(name, args, test = {}) {
+        const values = args.map(arg => {
+          const text = python(arg);
+          if (test.numpy_args && Array.isArray(arg)) return `np.asarray(${text})`;
+          if (test.pandas_args && arg && typeof arg === "object" && !Array.isArray(arg)) {
+            return `pd.DataFrame(${text})`;
+          }
+          return text;
+        });
+        return `${name}(${values.join(", ")})`;
+      }
 
       function fields(entries) {
         const list = el("dl", "fields");
@@ -1163,6 +1203,13 @@ const BUILTIN_RESOURCES = [
     url: "https://pandas.pydata.org/docs/",
     category: "Libraries",
     description: "Data manipulation, analysis, and DataFrame operations."
+  },
+  {
+    id: "matplotlib",
+    title: "Matplotlib Documentation",
+    url: "https://matplotlib.org/stable/",
+    category: "Libraries",
+    description: "Plotting, figures, and the object-oriented Axes API."
   },
   {
     id: "sklearn",
@@ -1563,6 +1610,10 @@ function getContextualResources(category) {
     return [resource("pandas")];
   }
 
+  if (/\bmatplotlib\b/.test(topic)) {
+    return [resource("matplotlib")];
+  }
+
   if (/scikit\s*learn|sklearn|machine learning/.test(topic)) {
     return [resource("sklearn"), resource("numpy")];
   }
@@ -1658,7 +1709,7 @@ function renderQuickReferences(problem) {
             const card = el("article", "example");
             card.append(el("h3", "", "Example " + (index + 1)), fields(test.assert_expr
               ? [["Assertion", test.assert_expr]]
-              : [["Input", callText(p.func_name, test.args)], ["Expected", python(test.expected)]]));
+              : [["Input", callText(p.func_name, test.args, test)], ["Expected", python(test.expected)]]));
             return card;
           });
           $("examples").replaceChildren(...examples);
@@ -1724,7 +1775,7 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
 
       const interviewDuration = 45 * 60 * 1000;
       const interviewSwitchers = [$("interview-first"), $("interview-second")];
-      const interviewControls = ["daily", "bank", "open-roadmap", "mock-interview", "open-resources", "tab-notes", "tab-solution"];
+      const interviewControls = ["daily", "bank", "open-roadmap", "open-ds-guides", "mock-interview", "open-resources", "tab-notes", "tab-solution"];
       let interview = null;
       let interviewSetupVersion = 0;
       let interviewHistoryVersion = 0;
@@ -2250,7 +2301,10 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
         card.append(heading);
         const entries = [];
         if (typeof row.input === "string") entries.push(["Assertion", row.input]);
-        else if (Array.isArray(row.input)) entries.push(["Input", callText(session.problem.func_name, row.input)]);
+        else if (Array.isArray(row.input)) {
+          const test = session.problem.test_cases[row.case - 1];
+          entries.push(["Input", callText(session.problem.func_name, row.input, test)]);
+        }
         entries.push(["Expected", python(row.expected)], ["Actual", python(row.actual)]);
         card.append(fields(entries));
         if (row.error) card.append(el("pre", "red", row.error));
@@ -2371,7 +2425,12 @@ if (sample) {
           pill.dataset.level = p.difficulty;
           row.setAttribute("aria-label", p.title + ", " + p.difficulty + ", " + (p.is_solved ? "Solved" : "Unsolved"));
           row.append(status, text, pill);
-          row.onclick = () => { openProblem(p, false); $("drawer").close(); };
+          row.onclick = () => {
+            openProblem(p, false);
+            $("drawer").close();
+            if (editor) editor.focus();
+            else $("source").focus();
+          };
           return row;
         });
         $("bank-list").replaceChildren(...(rows.length ? rows : [el("p", "hint", "No problems match these filters.")]));
@@ -2382,7 +2441,11 @@ if (sample) {
         bankLoaded = false;
         $("bank-count").textContent = "Loading problems…";
         $("bank-list").replaceChildren();
-        const filters = new URLSearchParams({ difficulty: $("difficulty-filter").value, status: $("status-filter").value });
+        const filters = new URLSearchParams({
+          difficulty: $("difficulty-filter").value,
+          status: $("status-filter").value,
+          track: $("track-filter").value
+        });
         try {
           const data = await api("problems?" + filters);
           if (version !== bankVersion) return;
@@ -2395,11 +2458,14 @@ if (sample) {
           retryMessage($("bank-list"), error.message, loadBank);
         }
       }
-      $("bank").onclick = () => {
-        if ($("drawer").open) { $("drawer").close(); return; }
+      function openBank() {
         $("drawer").showModal();
         $("search").focus();
         loadBank();
+      }
+      $("bank").onclick = () => {
+        if ($("drawer").open) $("drawer").close();
+        else openBank();
       };
       $("close-drawer").onclick = () => $("drawer").close();
       $("drawer").addEventListener("click", event => {
@@ -2408,6 +2474,126 @@ if (sample) {
       $("search").oninput = () => { if (bankLoaded) renderBank(); };
       $("difficulty-filter").onchange = loadBank;
       $("status-filter").onchange = loadBank;
+      $("track-filter").onchange = loadBank;
+
+      const libraryGuides = [
+        {
+          id: "numpy", track: "NumPy", concepts: [
+            ["ndarray", "A multidimensional array holds values of a common data type. Inspect its shape and dtype before operating on it."],
+            ["Shape and axis", "Shape gives the size of each dimension. In a 2D array, summing along axis 0 gives one total per column. Axis 1 gives one total per row."],
+            ["Broadcasting and vectorization", "NumPy applies operations to whole arrays. Shapes are compatible when corresponding dimensions, checked from the right, match or one is 1."]
+          ], code: `import numpy as np
+
+x = np.array([[1, 2, 3], [4, 5, 6]])   # shape: (2, 3)
+column_totals = x.sum(axis=0)         # [5, 7, 9]
+centered = x - x.mean(axis=1, keepdims=True)
+weighted = x * np.array([1, 10, 100]) # broadcast per column
+selected = x[x >= 4]                 # [4, 5, 6]`
+        },
+        {
+          id: "pandas", track: "Pandas", concepts: [
+            ["Series and DataFrame", "A Series is a one-dimensional labeled array. A DataFrame is a table of labeled columns that can have different types."],
+            ["Selection with .loc", "Use row labels or a boolean mask, then select columns by label. Make a copy when you want to edit the selection independently."],
+            ["GroupBy and aggregation", "Split rows by a key, apply a calculation to each group, and combine the results. A count excludes missing values in the selected column."],
+            ["Missing data and joins", "Use fillna to replace missing values and merge to combine tables by a common key. An inner join keeps matching keys."]
+          ], code: `import pandas as pd
+
+sales = pd.DataFrame({"team": ["A", "B", "A"], "value": [8, None, 2]})
+large = sales.loc[sales["value"] >= 5, ["team", "value"]]
+summary = sales.groupby("team", as_index=False).agg(
+    average=("value", "mean"), count=("value", "count")
+)
+filled = sales.fillna({"value": sales["value"].median()})
+teams = pd.DataFrame({"team": ["A"], "region": ["West"]})
+joined = filled.merge(teams, on="team", how="inner")`
+        },
+        {
+          id: "matplotlib", track: "Matplotlib", concepts: [
+            ["Figures, Axes, and pyplot", "A Figure holds one or more Axes. pyplot can act on the current Axes. Use fig, ax = plt.subplots() and call methods on ax to target a specific chart."],
+            ["Line, bar, and scatter", "Use a line for ordered trends, bars for category totals, and scatter markers for relationships between two measured variables."],
+            ["Labels and legends", "Label the axes with their meaning or units. Give series names with label= and call ax.legend() when several series share an Axes."]
+          ], code: `import matplotlib.pyplot as plt
+
+fig, (trend, totals, points) = plt.subplots(1, 3)
+trend.plot([1, 2, 3], [4, 6, 5], label="Observed")
+trend.set(title="Daily Trend", xlabel="Day", ylabel="Units")
+trend.legend()
+totals.bar(["A", "B"], [7, 9])
+totals.set(title="Group Totals", ylabel="Units")
+points.scatter([1, 3, 4], [2, 8, 7])
+points.set(title="Observations", xlabel="Hours", ylabel="Units")
+fig.tight_layout()`
+        },
+        {
+          id: "sklearn", track: "Scikit-Learn", concepts: [
+            ["Estimator API", "fit() learns from examples, transform() applies a learned preprocessing step, and predict() uses a fitted model to make predictions."],
+            ["Avoiding data leakage", "Fit preprocessing and models on training data only. Reuse the fitted transformations on validation and test data."],
+            ["Pipelines and metrics", "Chain preprocessing and a model in a Pipeline. Evaluate on held-out data using a metric suited to the task, such as classification accuracy or regression RMSE."]
+          ], code: `import numpy as np
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.metrics import accuracy_score, mean_squared_error
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X_train, y_train = [[0], [1], [3], [4]], [0, 0, 1, 1]
+X_test, y_test = [[0.5], [3.5]], [0, 1]
+model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=500))
+model.fit(X_train, y_train)
+accuracy = accuracy_score(y_test, model.predict(X_test))
+
+ridge = Ridge(alpha=1.0).fit(X_train, [0.1, 1.2, 3.0, 4.1])
+rmse = np.sqrt(mean_squared_error([0.5, 3.5], ridge.predict(X_test)))`
+        },
+        {
+          id: "next", title: "Next Steps: SciPy & PyTorch", concepts: [
+            ["SciPy", "Build on NumPy with tools for optimization, integration, linear algebra, and statistics. Try fitting a curve or minimizing a differentiable objective."],
+            ["Tensors", "PyTorch tensors use familiar shapes, broadcasting, and reductions. They can also track gradients and run on supported accelerators."],
+            ["Autograd", "Set requires_grad to record differentiable operations. Use backward() on a scalar loss to compute derivatives with respect to the inputs or model parameters."]
+          ], code: `# These examples require SciPy or PyTorch separately.
+from scipy.optimize import minimize
+
+minimum = minimize(lambda x: (x[0] - 3) ** 2, [0.0])
+
+import torch
+
+x = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)
+loss = (x ** 2).sum()
+loss.backward()
+print(x.grad)  # tensor([2., 4., 6.])`
+        }
+      ];
+
+      for (const guide of libraryGuides) {
+        const panel = $("guide-" + guide.id);
+        const concepts = el("section");
+        const list = el("dl");
+        for (const [term, definition] of guide.concepts) list.append(el("dt", "", term), el("dd", "", definition));
+        concepts.append(el("h3", "section-title", guide.title || "Concepts"), list);
+        const syntax = el("section");
+        const snippet = el("pre", "solution-code");
+        snippet.tabIndex = 0;
+        snippet.append(el("code", "", guide.code));
+        syntax.append(el("h3", "section-title", "Syntax Cheatsheet"), snippet);
+        panel.append(concepts, syntax);
+        if (guide.track) {
+          const actions = el("div", "row");
+          const practice = el("button", "button primary", "Practice " + guide.track);
+          practice.type = "button";
+          practice.onclick = () => {
+            $("ds-guides").close();
+            $("search").value = "";
+            $("difficulty-filter").value = "All";
+            $("status-filter").value = "All";
+            $("track-filter").value = guide.track;
+            openBank();
+          };
+          const docs = createExternalLink(RESOURCE_BY_ID.get(guide.id).url, "button outline");
+          docs.textContent = "Official Documentation";
+          actions.append(practice, docs);
+          panel.append(actions);
+        }
+      }
+      $("open-ds-guides").onclick = () => $("ds-guides").showModal();
 
       const roadmapStatuses = {
         completed: ["Completed", "roadmap-completed"],

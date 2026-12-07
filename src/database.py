@@ -285,7 +285,42 @@ def _smoke_test() -> None:
     assert get_problem_notes(problem_id) == ""
     print("All database smoke tests passed.")
 
+def get_analytics_data() -> dict:
+    today = date.today()
+    start = today - timedelta(days=89)
+    daily = {(start + timedelta(days=i)).isoformat(): 0 for i in range(90)}
 
+    with _connection() as db:
+        db.execute("BEGIN")
+        daily.update(db.execute("""
+            SELECT substr(submitted_at, 1, 10), COUNT(*)
+            FROM submissions
+            WHERE passed = 1 AND submitted_at >= ? AND submitted_at < ?
+            GROUP BY substr(submitted_at, 1, 10)
+        """, (start.isoformat(), (today + timedelta(days=1)).isoformat())))
+
+        def breakdown(field: str) -> list[dict]:
+            rows = db.execute(f"""
+                WITH solved AS (
+                    SELECT DISTINCT problem_id FROM submissions WHERE passed = 1
+                )
+                SELECT p.{field}, COUNT(s.problem_id) AS solved, COUNT(*) AS total
+                FROM problems AS p LEFT JOIN solved AS s ON s.problem_id = p.id
+                GROUP BY p.{field}
+                ORDER BY solved DESC, p.{field}
+            """)
+            return [dict(row) for row in rows]
+
+        levels = {row["difficulty"]: row for row in breakdown("difficulty")}
+        return {
+            "daily_counts": daily,
+            "by_difficulty": [
+                levels.get(name, {"difficulty": name, "solved": 0, "total": 0})
+                for name in ("Basic", "Easy", "Medium", "Hard")
+            ],
+            "by_category": breakdown("category"),
+        }
+    
 if __name__ == "__main__":
     from tempfile import TemporaryDirectory
 

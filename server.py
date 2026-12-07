@@ -153,6 +153,9 @@ def write_note(problem_id: ProblemId, body: NoteRequest) -> dict[str, str]:
     database.save_problem_notes(problem_id, body.content)
     return {"content": database.get_problem_notes(problem_id)}
 
+@app.get("/api/analytics")
+def analytics() -> dict:
+    return database.get_analytics_data()
 
 if __name__ == "__main__":
     import uvicorn

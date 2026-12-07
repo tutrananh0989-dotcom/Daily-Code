@@ -141,6 +141,19 @@
     .note-actions { margin-top: 12px; flex-wrap: wrap; }
     .overlay { color: var(--ink); border: 1px solid var(--line); background: var(--panel); padding: 0; }
     .overlay::backdrop { background: rgba(0,0,0,.62); backdrop-filter: blur(3px); }
+    .nav-actions { flex-wrap: wrap; }
+    #analytics { width: min(580px, calc(100% - 24px)); max-height: 88dvh; margin: auto; padding: 22px; border-radius: 14px; overflow: auto; }
+    #analytics h2 { font-size: 20px; font-weight: 650; }
+    #analytics h3 { margin-bottom: 10px; font-weight: 600; }
+    #analytics section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+    #activity-grid { display: grid; grid-template-rows: repeat(7, 15px); grid-template-columns: 28px; grid-auto-columns: minmax(0, 15px); gap: 3px; }
+    #activity-grid small, #activity-range { color: var(--muted); font: 11px/15px var(--mono); }
+    #activity-grid [role="img"] { border-radius: 3px; }
+    #activity-grid [role="img"]:hover { outline: 1px solid var(--ink); }
+    #activity-range { margin-top: 9px; }
+    .mastery-row { display: block; margin-top: 9px; overflow-wrap: anywhere; }
+    .mastery-row small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .mastery-row progress { display: block; width: 100%; height: 8px; margin-top: 4px; }
     .drawer { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(455px,100%); max-width: 100%; border-width: 0 0 0 1px; }
     .drawer[open] { display: flex; flex-direction: column; animation: slide .18s ease-out; }
     @keyframes slide { from { transform: translateX(26px); opacity: .6; } to { transform: none; opacity: 1; } }
@@ -222,6 +235,7 @@
       </div>
       <nav class="nav-actions" aria-label="Workspace actions">
         <button id="daily" class="button ghost active"><i data-icon="calendar"></i>Daily Challenge</button>
+        <button id="open-analytics" class="button ghost" aria-haspopup="dialog" aria-controls="analytics">Analytics</button>
         <button id="bank" class="button ghost" aria-haspopup="dialog" aria-controls="drawer"><i data-icon="bank"></i>Problems</button>
         <button id="fetch" class="button outline"><i data-icon="plus"></i><span>Fetch +10 Problems</span></button>
       </nav>
@@ -321,6 +335,22 @@
       </div>
     </div>
     <div class="bank-body"><p class="hint" id="bank-count" role="status"></p><div id="bank-list"></div></div>
+  </dialog>
+  <dialog id="analytics" class="overlay" aria-labelledby="analytics-title">
+    <header class="row spaced">
+      <h2 id="analytics-title">Analytics &amp; Activity Heatmap</h2>
+      <form method="dialog"><button class="button ghost" aria-label="Close analytics" autofocus><i data-icon="close"></i></button></form>
+    </header>
+    <p id="analytics-status" class="hint" role="status"></p>
+    <div id="analytics-content" hidden>
+      <section>
+        <h3>Passed submissions · Last 90 days</h3>
+        <div id="activity-grid"></div>
+        <p id="activity-range"></p>
+      </section>
+      <section><h3>Difficulty Breakdown</h3><div id="difficulty-bars"></div></section>
+      <section><h3>Category Mastery</h3><div id="category-bars"></div></section>
+    </div>
   </dialog>
   <dialog id="confirm-reset" class="overlay confirm" aria-labelledby="reset-title" aria-describedby="reset-detail">
     <h2 id="reset-title">Reset code?</h2><p id="reset-detail">Replace your current draft with this problem’s starter code?</p>
@@ -884,6 +914,70 @@
       $("search").oninput = () => { if (bankLoaded) renderBank(); };
       $("difficulty-filter").onchange = loadBank;
       $("status-filter").onchange = loadBank;
+      function renderActivity(counts) {
+        const grid = $("activity-grid");
+        const dates = Object.keys(counts).sort();
+        const offset = new Date(dates[0] + "T00:00:00Z").getUTCDay();
+        const shades = ["#303436", "#064e3b", "#047857", "#10b981", "#6ee7b7"];
+        grid.replaceChildren();
+        ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach((day, index) => {
+          const label = el("small", "", day);
+          label.style.gridArea = `${index + 1} / 1`;
+          grid.append(label);
+        });
+        dates.forEach((date, index) => {
+          const count = counts[date];
+          const slot = offset + index;
+          const cell = el("span");
+          cell.style.gridArea = `${slot % 7 + 1} / ${Math.floor(slot / 7) + 2}`;
+          cell.style.background = shades[[1, 2, 4, 8].filter(limit => count >= limit).length];
+          cell.title = `${date} · ${count} passed submission${count === 1 ? "" : "s"}`;
+          cell.setAttribute("role", "img");
+          cell.setAttribute("aria-label", cell.title);
+          grid.append(cell);
+        });
+        $("activity-range").textContent = `${dates[0]} to ${dates[dates.length - 1]}`;
+      }
+
+      function renderBars(container, rows, field) {
+        const colors = { Basic: "#94c7ff", Easy: "#85d9ac", Medium: "#eed181", Hard: "#ffa29f" };
+        container.replaceChildren();
+        if (!rows.length) container.append(el("p", "hint", "No topics yet."));
+        for (const row of rows) {
+          const name = row[field];
+          const percent = row.total ? Math.round(100 * row.solved / row.total) : 0;
+          const label = el("label", "mastery-row");
+          const heading = el("span", "row spaced");
+          heading.append(el("span", "", name), el("small", "", `${row.solved} / ${row.total} · ${percent}%`));
+          const bar = el("progress");
+          bar.max = row.total || 1;
+          bar.value = row.solved;
+          bar.style.accentColor = field === "difficulty" ? colors[name] : "#34d399";
+          label.append(heading, bar);
+          container.append(label);
+        }
+      }
+
+      let analyticsVersion = 0;
+      $("open-analytics").onclick = async () => {
+        const version = ++analyticsVersion;
+        const dialog = $("analytics");
+        const status = $("analytics-status");
+        $("analytics-content").hidden = true;
+        status.textContent = "Loading analytics…";
+        dialog.showModal();
+        try {
+          const data = await api("analytics");
+          if (version !== analyticsVersion || !dialog.open) return;
+          renderActivity(data.daily_counts);
+          renderBars($("difficulty-bars"), data.by_difficulty, "difficulty");
+          renderBars($("category-bars"), data.by_category, "category");
+          status.textContent = "";
+          $("analytics-content").hidden = false;
+        } catch (error) {
+          if (version === analyticsVersion && dialog.open) status.textContent = error.message;
+        }
+      };
       $("daily").onclick = openDaily;
       $("fetch").onclick = async () => {
         if (busyFetching) return;

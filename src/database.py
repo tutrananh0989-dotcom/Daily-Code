@@ -1,0 +1,192 @@
+"""SQLite storage for Daily Code Dojo. Call init_db() at application startup."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import closing, contextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Iterator
+
+DB_PATH = Path(__file__).resolve().parents[1] / "data" / "dojo.db"
+
+
+@contextmanager
+def _connection() -> Iterator[sqlite3.Connection]:
+    """Commit successful writes, roll back failures, and always close the connection."""
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        with db:
+            yield db
+
+
+def init_db() -> None:
+    """Create the database directory, tables, and indexes if missing."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with _connection() as db:
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS problems (
+                id INTEGER PRIMARY KEY,
+                slug TEXT UNIQUE NOT NULL,
+                title TEXT NOT NULL,
+                difficulty TEXT NOT NULL
+                    CHECK (difficulty IN ('Basic', 'Easy', 'Medium', 'Hard')),
+                category TEXT NOT NULL,
+                description TEXT NOT NULL,
+                func_name TEXT NOT NULL,
+                starter_code TEXT NOT NULL,
+                test_cases TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS submissions (
+                id INTEGER PRIMARY KEY,
+                problem_id INTEGER NOT NULL REFERENCES problems(id),
+                code TEXT NOT NULL,
+                passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+                runtime_ms REAL NOT NULL,
+                submitted_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_submission_history
+                ON submissions (problem_id, submitted_at DESC, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_passed_submissions
+                ON submissions (submitted_at DESC, problem_id) WHERE passed = 1;
+        """)
+
+
+def upsert_problem(problem: dict) -> bool:
+    """Insert a new slug once. Accept test cases as Python data or JSON text."""
+    cases = problem["test_cases"]
+    if isinstance(cases, str):
+        cases = json.loads(cases)
+    values = {**problem, "test_cases": json.dumps(cases, allow_nan=False)}
+    with _connection() as db:
+        cursor = db.execute("""
+            INSERT INTO problems (
+                slug, title, difficulty, category, description,
+                func_name, starter_code, test_cases
+            ) VALUES (
+                :slug, :title, :difficulty, :category, :description,
+                :func_name, :starter_code, :test_cases
+            )
+            ON CONFLICT(slug) DO NOTHING
+        """, values)
+        return cursor.rowcount == 1
+
+
+def _problem_dict(row: sqlite3.Row) -> dict:
+    """Decode stored test cases for the runner."""
+    problem = dict(row)
+    problem["test_cases"] = json.loads(problem["test_cases"])
+    return problem
+
+
+def get_all_problems(difficulty: str = "All") -> list[dict]:
+    """Return problems in ID order, optionally filtered by exact difficulty."""
+    query = "SELECT * FROM problems"
+    params = ()
+    if difficulty != "All":
+        query += " WHERE difficulty = ?"
+        params = (difficulty,)
+    with _connection() as db:
+        return [_problem_dict(row) for row in db.execute(query + " ORDER BY id", params)]
+
+
+def get_daily_problem() -> dict | None:
+    """Rotate through problems in ID order using the local calendar date."""
+    with _connection() as db:
+        row = db.execute("""
+            SELECT * FROM problems ORDER BY id LIMIT 1
+            OFFSET (? % MAX(1, (SELECT COUNT(*) FROM problems)))
+        """, (date.today().toordinal(),)).fetchone()
+        return _problem_dict(row) if row is not None else None
+
+
+def save_submission(problem_id: int, code: str, passed: bool, runtime_ms: float) -> None:
+    """Record an attempt with a local ISO-8601 timestamp."""
+    timestamp = datetime.now().isoformat(timespec="microseconds")
+    with _connection() as db:
+        db.execute("""
+            INSERT INTO submissions (problem_id, code, passed, runtime_ms, submitted_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, (problem_id, code, int(passed), runtime_ms, timestamp))
+
+
+def get_stats() -> dict:
+    """Count distinct solved problems and consecutive passing days ending today."""
+    today = date.today()
+    with _connection() as db:
+        counts = db.execute("""
+            SELECT (SELECT COUNT(*) FROM problems) AS total,
+                   COUNT(DISTINCT problem_id) AS solved
+            FROM submissions WHERE passed = 1
+        """).fetchone()
+        days = db.execute("""
+            SELECT DISTINCT substr(submitted_at, 1, 10) AS day
+            FROM submissions
+            WHERE passed = 1 AND submitted_at < ?
+            ORDER BY day DESC
+        """, ((today + timedelta(days=1)).isoformat(),))
+        streak = 0
+        for row in days:
+            if row["day"] != (today - timedelta(days=streak)).isoformat():
+                break
+            streak += 1
+        return {"total": counts["total"], "solved": counts["solved"], "streak": streak}
+
+
+def get_submission_history(problem_id: int) -> list[dict]:
+    """Return attempts newest first, using the ID to break timestamp ties."""
+    with _connection() as db:
+        rows = db.execute("""
+            SELECT * FROM submissions WHERE problem_id = ?
+            ORDER BY submitted_at DESC, id DESC
+        """, (problem_id,))
+        return [dict(row) for row in rows]
+
+
+def _smoke_test() -> None:
+    """Exercise the public API against an empty, disposable database."""
+    init_db()
+    assert get_daily_problem() is None
+    assert get_stats() == {"total": 0, "solved": 0, "streak": 0}
+    sample = {
+        "slug": "double",
+        "title": "Double a Number",
+        "difficulty": "Basic",
+        "category": "Math",
+        "description": "Return twice the input number.",
+        "func_name": "double",
+        "starter_code": "def double(n):\n    pass",
+        "test_cases": [{"args": [4], "expected": 8}],
+    }
+    inserted = upsert_problem(sample)
+    duplicate = upsert_problem({**sample, "title": "Changed title"})
+    assert inserted and not duplicate
+    problems = get_all_problems()
+    assert len(problems) == 1
+    problem_id = problems[0]["id"]
+    assert problems[0] == {"id": problem_id, **sample}
+    assert get_all_problems("Basic") == problems
+    assert get_all_problems("Hard") == []
+    assert get_daily_problem() == problems[0]
+
+    save_submission(problem_id, sample["starter_code"], False, 0.4)
+    assert get_stats() == {"total": 1, "solved": 0, "streak": 0}
+    save_submission(problem_id, "def double(n): return 2 * n", True, 0.3)
+    history = get_submission_history(problem_id)
+    assert [row["passed"] for row in history] == [1, 0]
+    assert get_stats() == {"total": 1, "solved": 1, "streak": 1}
+    print("All database smoke tests passed.")
+
+
+if __name__ == "__main__":
+    from tempfile import TemporaryDirectory
+
+    init_db()
+    print(f"Database initialized at {DB_PATH}")
+    with TemporaryDirectory() as temp_dir:
+        DB_PATH = Path(temp_dir) / "data" / "dojo.db"
+        _smoke_test()

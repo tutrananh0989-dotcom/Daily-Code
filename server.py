@@ -52,6 +52,7 @@ class RunRequest(BaseModel):
 class SubmitRequest(BaseModel):
     problem_id: ProblemId
     code: str = Field(min_length=1)
+    duration_seconds: int | None = Field(default=None, ge=0, le=2**63 - 1, strict=True)
 
 
 class NoteRequest(BaseModel):
@@ -166,7 +167,12 @@ def submit(body: SubmitRequest) -> dict:
     problem = require_problem(body.problem_id)
     report = evaluate_code(body.code, problem["func_name"], problem["test_cases"])
     passed = report["all_passed"]
-    database.save_submission(body.problem_id, body.code, passed, report["runtime_ms"])
+    total_cases = len(problem["test_cases"])
+    passed_cases = sum(row["passed"] is True for row in report["results"])
+    percent = round(100 * passed_cases / total_cases) if total_cases else 0
+    score = f"{passed_cases}/{total_cases} ({percent}%)"
+    database.save_submission(body.problem_id, body.code, passed, report["runtime_ms"],
+                             duration_seconds=body.duration_seconds, score=score)
     report["exported_path"] = None
     if passed:
         try:
@@ -178,10 +184,15 @@ def submit(body: SubmitRequest) -> dict:
     return report
 
 
+@app.get("/api/history")
+def submission_history() -> list[dict]:
+    return database.get_submission_history()
+
+
 @app.get("/api/problems/{problem_id}/history")
 def history(problem_id: ProblemId) -> list[dict]:
     require_problem(problem_id)
-    return database.get_submission_history(problem_id)
+    return database.get_problem_submission_history(problem_id)
 
 
 @app.get("/api/problems/{problem_id}/note")

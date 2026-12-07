@@ -55,7 +55,9 @@ def init_db() -> None:
                 code TEXT NOT NULL,
                 passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
                 runtime_ms REAL NOT NULL,
-                submitted_at TEXT NOT NULL
+                submitted_at TEXT NOT NULL,
+                duration_seconds INTEGER,
+                score TEXT
             );
 
             CREATE TABLE IF NOT EXISTS problem_notes (
@@ -82,6 +84,14 @@ def init_db() -> None:
         columns = {row["name"] for row in db.execute("PRAGMA table_info(problems)")}
         if "reference_solution" not in columns:
             db.execute("ALTER TABLE problems ADD COLUMN reference_solution TEXT")
+        submissions = {row["name"] for row in db.execute("PRAGMA table_info(submissions)")}
+        for name, sql_type in (("duration_seconds", "INTEGER"), ("score", "TEXT")):
+            if name not in submissions:
+                try:
+                    db.execute(f"ALTER TABLE submissions ADD COLUMN {name} {sql_type}")
+                except sqlite3.OperationalError as exc:
+                    if "duplicate column name" not in str(exc).lower():
+                        raise
 
 
 _FILL_REFERENCE = """
@@ -308,14 +318,17 @@ def get_daily_problem() -> dict | None:
         return _problem_dict(row) if row is not None else None
 
 
-def save_submission(problem_id: int, code: str, passed: bool, runtime_ms: float) -> None:
+def save_submission(
+    problem_id: int, code: str, passed: bool, runtime_ms: float,
+    duration_seconds: int | None = None, score: str | None = None,
+) -> None:
     """Record an attempt with a local ISO-8601 timestamp."""
     timestamp = datetime.now().isoformat(timespec="microseconds")
     with _connection() as db:
         db.execute("""
-            INSERT INTO submissions (problem_id, code, passed, runtime_ms, submitted_at)
-            VALUES (?, ?, ?, ?, ?)
-        """, (problem_id, code, int(passed), runtime_ms, timestamp))
+            INSERT INTO submissions (problem_id, code, passed, runtime_ms, submitted_at, duration_seconds, score)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (problem_id, code, int(passed), runtime_ms, timestamp, duration_seconds, score))
 
 
 def export_accepted_solution(problem: dict, code: str) -> Path:
@@ -352,7 +365,21 @@ def get_stats() -> dict:
         return {"total": counts["total"], "solved": counts["solved"], "streak": streak}
 
 
-def get_submission_history(problem_id: int) -> list[dict]:
+def get_submission_history(limit: int = 100) -> list[dict]:
+    """Return the latest attempts across all problems, in submission order."""
+    with _connection() as db:
+        rows = db.execute("""
+            SELECT s.id, s.problem_id, p.title, p.difficulty, p.category, s.passed,
+                   s.duration_seconds, s.score, s.runtime_ms, s.submitted_at, s.code
+            FROM submissions AS s
+            JOIN problems AS p ON p.id = s.problem_id
+            ORDER BY s.id DESC
+            LIMIT ?
+        """, (limit,))
+        return [dict(row) for row in rows]
+
+
+def get_problem_submission_history(problem_id: int) -> list[dict]:
     """Return attempts newest first, using the ID to break timestamp ties."""
     with _connection() as db:
         rows = db.execute("""
@@ -393,7 +420,7 @@ def _smoke_test() -> None:
     assert get_problem_bank("Basic", "Unsolved") == [{**problems[0], "is_solved": False}]
     assert get_problem_bank(status="Solved") == []
     save_submission(problem_id, "def double(n): return 2 * n", True, 0.3)
-    history = get_submission_history(problem_id)
+    history = get_problem_submission_history(problem_id)
     assert [row["passed"] for row in history] == [1, 0]
     assert get_stats() == {"total": 1, "solved": 1, "streak": 1}
     save_submission(problem_id, sample["starter_code"], False, 0.4)
@@ -409,7 +436,7 @@ def _smoke_test() -> None:
     assert not upsert_problem({**sample, "reference_solution": solution})
     backfill_reference_solutions([{**sample, "reference_solution": "Do not overwrite"}])
     assert get_daily_problem()["reference_solution"] == solution
-    assert len(get_submission_history(problem_id)) == 3
+    assert len(get_problem_submission_history(problem_id)) == 3
     assert export_accepted_solution(problems[0], solution).read_text(encoding="utf-8") == solution
     save_problem_notes(problem_id, "Time: O(1)\nSpace: O(1)")
     assert get_problem_notes(problem_id) == "Time: O(1)\nSpace: O(1)"

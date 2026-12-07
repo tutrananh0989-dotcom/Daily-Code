@@ -58,6 +58,8 @@
     .metric { padding: 5px 9px; gap: 5px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 11px; white-space: nowrap; }
     .metric strong { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
     .metric svg.icon { width: 15px; height: 15px; }
+    button.metric { cursor: pointer; }
+    button.metric:enabled:hover { border-color: #66533b; background: var(--raised); }
     .frame { max-width: 1800px; margin: auto; padding: 0 2.15% 18px; }
     .context { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; }
     .crumbs { gap: 10px; font-size: 12px; color: var(--muted); }
@@ -68,6 +70,9 @@
     .panel { border: 1px solid var(--line); background: var(--panel); border-radius: 13px; overflow: hidden; min-width: 0; min-height: 0; }
     .problem { display: flex; flex-direction: column; }
     .problem-head { padding: 27px 28px 24px; position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(105deg,#242322,#20201f 60%,#27241e); border-bottom: 1px solid var(--dim-line); }
+    .problem-arrows { gap: 5px; }
+    .problem-arrows .button { width: 29px; }
+    #previous-problem .icon { transform: rotate(180deg); }
     .problem-head::before { content: ""; position: absolute; z-index: -1; pointer-events: none; right: -22px; top: -73px; width: 240px; height: 230px; background: repeating-radial-gradient(ellipse at 93% 13%,transparent 0 9px,rgba(255,189,105,.15) 9px 10px,transparent 10px 16px); mask-image: linear-gradient(110deg,transparent 12%,black 95%); }
     .eyebrow { gap: 8px; color: var(--gold); font: 600 10px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
     .eyebrow::before { content: ""; width: 20px; height: 2px; background: var(--gold); }
@@ -163,6 +168,17 @@
     #analytics { width: min(580px, calc(100% - 24px)); max-height: 88dvh; margin: auto; padding: 22px; border-radius: 14px; overflow: auto; }
     #analytics h2 { font-size: 20px; font-weight: 650; }
     #analytics h3 { margin-bottom: 10px; font-weight: 600; }
+    #submission-history-dialog { width: min(770px, calc(100% - 24px)); max-height: 88dvh; margin: auto; padding: clamp(14px, 4vw, 22px); border-radius: 14px; overflow: auto; }
+    #submission-history-dialog h2 { font-size: 20px; font-weight: 650; }
+    .submission-summary { flex-wrap: wrap; margin: 12px 0; }
+    .submission-summary dd { margin: 0; }
+    .submission-list { list-style: none; margin: 10px 0 0; padding: 0; }
+    .submission-item { padding: 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); }
+    .submission-item > .row { flex-wrap: wrap; }
+    .submission-problem { padding: 2px 0; color: var(--gold); text-align: left; font-weight: 650; overflow-wrap: anywhere; }
+    .submission-problem:hover { text-decoration: underline; }
+    .submission-item time { display: block; }
+    .submission-item summary { padding: 7px 0 2px; color: var(--muted); }
     #ds-guides { width: min(660px, calc(100% - 24px)); max-height: 88dvh; margin: auto; padding: clamp(14px, 4vw, 24px); border-radius: 14px; overflow: auto; }
     #ds-guides h2 { font-size: 22px; font-weight: 650; }
     #ds-guides .tabs { flex-wrap: wrap; gap: 0 16px; padding: 0; margin-top: 8px; }
@@ -672,7 +688,7 @@
       </div>
       <nav class="nav-actions" aria-label="Workspace actions">
         <button id="daily" class="button ghost active"><i data-icon="calendar"></i>Daily Challenge</button>
-        <button id="open-analytics" class="button ghost" aria-haspopup="dialog" aria-controls="analytics">Analytics</button>
+        <button id="open-submission-history" class="button ghost" aria-haspopup="dialog" aria-controls="submission-history-dialog">History</button>
         <button id="open-resources"
         class="button ghost"
         aria-haspopup="dialog"
@@ -694,8 +710,8 @@
         </div>
       </nav>
       <div class="metrics tabular-nums" aria-live="polite" aria-label="Practice statistics">
-        <div class="metric" title="Solved problems out of all problems"><i data-icon="check" class="green"></i><strong id="solved">—</strong> solved</div>
-        <div class="metric" title="Daily streak"><i data-icon="flame" class="gold"></i><strong id="streak">—</strong> day streak</div>
+        <button type="button" id="open-solved" class="metric" title="View Solved Problems" aria-haspopup="dialog" aria-controls="drawer"><i data-icon="check" class="green"></i><strong id="solved">—</strong> solved</button>
+        <button type="button" id="open-analytics" class="metric" title="View Analytics &amp; Activity Heatmap" aria-haspopup="dialog" aria-controls="analytics"><i data-icon="flame" class="gold"></i><strong id="streak">—</strong> day streak</button>
       </div>
     </div>
   </header>
@@ -716,7 +732,13 @@
     <div class="workspace">
       <section class="panel problem" aria-labelledby="problem-title">
         <header class="problem-head">
-          <div class="eyebrow mono" id="problem-number">Problem</div>
+          <div class="row spaced">
+            <div class="eyebrow mono" id="problem-number">Problem</div>
+            <div class="row problem-arrows" role="group" aria-label="Problem navigation">
+              <button type="button" id="previous-problem" class="button ghost small" aria-label="Previous problem" disabled><i data-icon="arrow"></i></button>
+              <button type="button" id="next-problem" class="button ghost small" aria-label="Next problem" disabled><i data-icon="arrow"></i></button>
+            </div>
+          </div>
           <h1 id="problem-title">Loading challenge…</h1>
           <div class="tags" id="tags" hidden>
             <span id="difficulty" class="pill level"></span>
@@ -876,6 +898,22 @@
       </section>
       <p id="roadmap-problem-status" class="hint" role="status"></p>
       <ol id="roadmap-track" class="roadmap-track" aria-label="Study stages"></ol>
+    </div>
+  </dialog>
+  <dialog id="submission-history-dialog" class="overlay" aria-labelledby="submission-history-title">
+    <header class="row spaced">
+      <h2 id="submission-history-title">Submission History</h2>
+      <form method="dialog"><button class="button ghost" aria-label="Close history" autofocus><i data-icon="close"></i></button></form>
+    </header>
+    <p id="submission-history-open-status" class="hint" role="status"></p>
+    <div id="submission-history-status" role="status"></div>
+    <div id="submission-history-content" hidden>
+      <dl class="row submission-summary" aria-label="Attempt summary">
+        <div class="metric"><dt>Total Attempts</dt><dd><strong id="history-total"></strong></dd></div>
+        <div class="metric"><dt>Accepted Count</dt><dd><strong id="history-accepted"></strong></dd></div>
+        <div class="metric"><dt>Average Solve Time</dt><dd><strong id="history-average"></strong></dd></div>
+      </dl>
+      <ol id="submission-history-list" class="submission-list"></ol>
     </div>
   </dialog>
   <dialog id="analytics" class="overlay" aria-labelledby="analytics-title">
@@ -1063,6 +1101,9 @@
       let statsVersion = 0;
       let bankVersion = 0;
       let bankRows = [];
+      let bankLoaded = false;
+      let fullProblems = null;
+      let fullProblemsRequest = null;
       let busyFetching = false;
       const draftKey = p => "code:" + p.id + ":" + p.slug;
       const problemPath = (session, resource) => "problems/" + session.problem.id + "/" + resource;
@@ -1799,7 +1840,8 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
 
       const interviewDuration = 45 * 60 * 1000;
       const interviewSwitchers = [$("interview-first"), $("interview-second")];
-      const interviewControls = ["daily", "bank", "open-roadmap", "open-ds-guides", "mock-interview", "open-resources", "tab-notes", "tab-solution"];
+      const interviewControls = ["daily", "bank", "open-solved", "open-submission-history", "open-roadmap",
+        "open-ds-guides", "mock-interview", "open-resources", "tab-notes", "tab-solution"];
       let interview = null;
       let interviewSetupVersion = 0;
       let interviewHistoryVersion = 0;
@@ -1924,6 +1966,7 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
         $("bank").classList.add("active");
         resetFocus(current?.problem);
         renderQuickReferences(current?.problem);
+        updateProblemNavigation();
 
         $("interview-result").textContent = status;
         $("interview-solved").textContent = `${summary.solved_count} of ${summary.total_problems} solved`;
@@ -2040,6 +2083,7 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
         }
         selectTab("results");
         renderConsole();
+        updateProblemNavigation();
       }
 
       async function openDaily() {
@@ -2244,6 +2288,83 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
       const dateFormat = new Intl.DateTimeFormat("en-US", {
         year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
       });
+
+      let submissionHistoryVersion = 0;
+      let submissionOpenVersion = 0;
+
+      async function openSubmissionProblem(attempt) {
+        const dialog = $("submission-history-dialog");
+        const status = $("submission-history-open-status");
+        const version = ++submissionOpenVersion;
+        status.textContent = "Opening problem…";
+        try {
+          const problems = await getFullProblemBank();
+          if (version !== submissionOpenVersion || !dialog.open) return;
+          const problem = problems.find(p => p.id === attempt.problem_id);
+          if (!problem) throw new Error("This problem is no longer in the problem bank.");
+          dialog.close();
+          openProblem(attempt.passed && !problem.is_solved ? { ...problem, is_solved: true } : problem, false);
+          $("tab-description").focus();
+        } catch (error) {
+          if (version === submissionOpenVersion && dialog.open) status.textContent = error.message;
+        }
+      }
+
+      function submissionHistoryEntry(attempt) {
+        const item = el("li", "submission-item");
+        const header = el("div", "row");
+        const problem = el("button", "submission-problem", attempt.title);
+        problem.type = "button";
+        problem.onclick = () => openSubmissionProblem(attempt);
+        const level = el("span", "pill level", attempt.difficulty);
+        level.dataset.level = attempt.difficulty;
+        const result = attempt.passed ? "Accepted" : "Failed";
+        const score = attempt.score ? `${result} · ${attempt.score}` : result;
+        header.append(problem, level, el("span", "pill " + (attempt.passed ? "green" : "red"), score));
+
+        const details = el("div", "row hint");
+        const duration = attempt.duration_seconds == null ? "—" : focusTime(attempt.duration_seconds);
+        const when = el("time", "", dateFormat.format(new Date(attempt.submitted_at)));
+        when.dateTime = attempt.submitted_at;
+        details.append(el("span", "mono", `Time Taken ${duration} · Runtime ${Math.round(attempt.runtime_ms)} ms`), when);
+        const code = el("details");
+        code.append(el("summary", "", "Code"), el("pre", "solution-code", attempt.code));
+        item.append(header, details, code);
+        return item;
+      }
+
+      async function loadSubmissionHistory() {
+        const dialog = $("submission-history-dialog");
+        const status = $("submission-history-status");
+        const version = ++submissionHistoryVersion;
+        status.replaceChildren(el("p", "hint", "Loading submissions…"));
+        $("submission-history-content").hidden = true;
+        try {
+          const rows = await api("history");
+          if (version !== submissionHistoryVersion || !dialog.open) return;
+          const accepted = rows.filter(row => row.passed);
+          const timed = accepted.filter(row => row.duration_seconds != null);
+          const totalTime = timed.reduce((sum, row) => sum + row.duration_seconds, 0);
+          $("history-total").textContent = rows.length;
+          $("history-accepted").textContent = accepted.length;
+          $("history-average").textContent = timed.length ? focusTime(Math.round(totalTime / timed.length)) : "—";
+          $("submission-history-list").replaceChildren(...rows.map(submissionHistoryEntry));
+          status.replaceChildren();
+          if (rows.length === 100) status.append(el("p", "hint", "Summary covers the latest 100 attempts."));
+          if (!rows.length) status.append(el("p", "hint", "No submissions yet."));
+          $("submission-history-content").hidden = false;
+        } catch (error) {
+          if (version === submissionHistoryVersion && dialog.open) retryMessage(status, error.message, loadSubmissionHistory);
+        }
+      }
+
+      $("open-submission-history").onclick = () => {
+        ++submissionOpenVersion;
+        $("submission-history-open-status").textContent = "";
+        $("submission-history-dialog").showModal();
+        loadSubmissionHistory();
+      };
+
       async function loadHistory() {
         const session = current;
         const target = $("attempts");
@@ -2537,6 +2658,7 @@ if (sample) {
         const submittedAt = focusElapsed();
         const submittedVersion = focusVersion;
         const interviewEntry = attemptInterview?.entries[attemptInterview.index];
+        const durationSeconds = Math.floor((interviewEntry ? interviewEntryTime(interviewEntry, Date.now()) : submittedAt) / 1000);
         session.busy = action;
         session.runError = "";
         session.report = null;
@@ -2545,7 +2667,7 @@ if (sample) {
         try {
           session.report = sample
             ? await api("run", { code: session.code, func_name: p.func_name, test_cases: cases })
-            : await api("submit", { problem_id: p.id, code: session.code });
+            : await api("submit", { problem_id: p.id, code: session.code, duration_seconds: durationSeconds });
           session.lastAction = action;
           if (action === "submit" && session.report.all_passed === true) {
             session.isSolved = true;
@@ -2558,8 +2680,9 @@ if (sample) {
           }
           if (!sample) {
             refreshStats();
-            if ($("drawer").open) loadBank();
+            if ($("drawer").open || (bankLoaded && session.report.all_passed)) loadBank();
             if (session === current && !$("history").hidden) loadHistory();
+            if ($("submission-history-dialog").open) loadSubmissionHistory();
           }
         } catch (error) { session.runError = error.message; }
         finally {
@@ -2577,9 +2700,50 @@ if (sample) {
         if (!event.repeat) evaluate(event.shiftKey ? "submit" : "sample");
       }, true);
 
-      function renderBank() {
+      function visibleBankProblems() {
         const needle = $("search").value.trim().toLowerCase();
-        const visible = bankRows.filter(p => (p.title + " " + p.category + " " + p.id).toLowerCase().includes(needle));
+        return bankRows.filter(p => (p.title + " " + p.category + " " + p.id).toLowerCase().includes(needle));
+      }
+
+      function getFullProblemBank() {
+        if (fullProblems) return Promise.resolve(fullProblems);
+        if (fullProblemsRequest) return fullProblemsRequest;
+        const request = api("problems").then(problems => {
+          const ordered = problems.sort((a, b) => a.id - b.id);
+          if (fullProblemsRequest === request) {
+            fullProblems = ordered;
+            updateProblemNavigation();
+          }
+          return ordered;
+        }).finally(() => {
+          if (fullProblemsRequest === request) fullProblemsRequest = null;
+        });
+        fullProblemsRequest = request;
+        return request;
+      }
+
+      function updateProblemNavigation() {
+        const id = current?.problem.id;
+        const available = id !== undefined && !interview;
+        const filtered = available && bankLoaded ? visibleBankProblems() : [];
+        const inBank = filtered.some(problem => problem.id === id);
+        const problems = available ? (inBank ? filtered : fullProblems ?? []) : [];
+        const index = problems.findIndex(problem => problem.id === id);
+        for (const [direction, offset] of [["Previous", -1], ["Next", 1]]) {
+          const label = direction + " problem";
+          const button = $(direction.toLowerCase() + "-problem");
+          const target = index < 0 ? null : problems[index + offset];
+          button.disabled = !target;
+          button.title = target ? `${label} · ${target.title}` : label;
+          button.onclick = target ? () => openProblem(target, false) : null;
+        }
+        if (available && !inBank && !fullProblems && !fullProblemsRequest) {
+          getFullProblemBank().catch(() => { /* Retry when the selection or bank filters change. */ });
+        }
+      }
+
+      function renderBank() {
+        const visible = visibleBankProblems();
         $("bank-count").textContent = visible.length + (visible.length === 1 ? " problem" : " problems");
         const rows = visible.map(p => {
           const row = el("button", "drawer-row");
@@ -2600,13 +2764,14 @@ if (sample) {
           return row;
         });
         $("bank-list").replaceChildren(...(rows.length ? rows : [el("p", "hint", "No problems match these filters.")]));
+        updateProblemNavigation();
       }
-      let bankLoaded = false;
       async function loadBank() {
         const version = ++bankVersion;
         bankLoaded = false;
         $("bank-count").textContent = "Loading problems…";
         $("bank-list").replaceChildren();
+        updateProblemNavigation();
         const filters = new URLSearchParams({
           difficulty: $("difficulty-filter").value,
           status: $("status-filter").value,
@@ -2632,6 +2797,13 @@ if (sample) {
       $("bank").onclick = () => {
         if ($("drawer").open) $("drawer").close();
         else openBank();
+      };
+      $("open-solved").onclick = () => {
+        $("search").value = "";
+        $("difficulty-filter").value = "All";
+        $("status-filter").value = "Solved";
+        $("track-filter").value = "All";
+        openBank();
       };
       $("close-drawer").onclick = () => $("drawer").close();
       $("drawer").addEventListener("click", event => {
@@ -2962,7 +3134,10 @@ print(x.grad)  # tensor([2., 4., 6.])`
             : topic === "Algorithms" ? "No new algorithm problems are available from the source." : "No new problems were added.");
           refreshStats();
           loadRoadmap();
+          fullProblems = null;
+          fullProblemsRequest = null;
           if (bankLoaded || $("drawer").open) loadBank();
+          else updateProblemNavigation();
           if (!current && version === selectionVersion) openDaily();
         } catch (error) { toast(error.message); }
         finally {

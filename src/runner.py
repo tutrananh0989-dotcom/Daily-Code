@@ -7,6 +7,7 @@ worker, but the worker still has the current user's operating system access.
 from __future__ import annotations
 
 import ast
+import base64
 import io
 import json
 import math
@@ -62,6 +63,26 @@ def _axes(value: object):
     if isinstance(value, figure_type) and value.axes:
         return value.axes[0]
     return None
+
+
+def _plot_preview(value: object) -> str | None:
+    figure_type = getattr(sys.modules.get("matplotlib.figure"), "Figure", ())
+    ax = _axes(value)
+    fig = value if isinstance(value, figure_type) else ax.figure if ax is not None else None
+    if fig is None:
+        return None
+
+    import matplotlib.pyplot as plt
+
+    try:
+        with io.BytesIO() as buf:
+            fig.savefig(buf, format="png", bbox_inches="tight", dpi=110)
+            return base64.b64encode(buf.getvalue()).decode("ascii")
+    except Exception:
+        # A rendering failure should not affect the grade.
+        return None
+    finally:
+        plt.close(fig)
 
 
 def _native(value: object) -> object:
@@ -198,6 +219,7 @@ def _grade_case(number: int, case: dict, function: Callable, namespace: dict) ->
         "case": number, "passed": False, "input": None,
         "expected": None, "actual": None, "error": None,
     }
+    actual = None
     try:
         if not isinstance(case, dict):
             raise ValueError("Each test case must be a dictionary.")
@@ -228,6 +250,9 @@ def _grade_case(number: int, case: dict, function: Callable, namespace: dict) ->
     except BaseException as exc:
         # SystemExit and KeyboardInterrupt from a submission are failures too.
         result["error"] = _error_message(exc)
+    preview = _plot_preview(actual)
+    if preview is not None:
+        result["plot_image_base64"] = preview
     return result
 
 
@@ -262,7 +287,15 @@ def _worker() -> None:
         error = _error_message(exc)
 
     report = {"results": results, "error": error}
-    report_path.write_text(json.dumps(report, allow_nan=False), encoding="utf-8")
+    payload = json.dumps(report, allow_nan=False).encode("utf-8")
+    if len(payload) > _REPORT_LIMIT and any("plot_image_base64" in row for row in results):
+        excess = len(payload) - _REPORT_LIMIT
+        for row in reversed(results):
+            excess -= len(row.pop("plot_image_base64", ""))
+            if excess <= 0:
+                break
+        payload = json.dumps(report, allow_nan=False).encode("utf-8")
+    report_path.write_bytes(payload)
 
 
 def evaluate_code(

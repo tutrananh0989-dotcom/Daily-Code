@@ -138,6 +138,8 @@
     .case[open] summary, .attempt[open] summary { border-bottom: 1px solid var(--line); }
     .attempt time { margin-left: 8px; color: var(--dim); font-size: 11px; }
     .attempt pre, .case > pre { padding: 12px; font-size: 12px; }
+    .plot-preview { padding: 0 12px 12px; }
+    .plot-preview img { display: block; width: auto; height: auto; max-width: 100%; max-height: 320px; object-fit: contain; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
     .solution-actions { justify-content: flex-end; margin-bottom: 8px; }
     .solution-code { padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--well); font: 12px/1.65 var(--mono); white-space: pre; overflow: auto; tab-size: 4; }
     .stdout { font: 12px/1.7 var(--mono); color: #dadeda; }
@@ -2317,6 +2319,14 @@ $("focus-reset").onclick = () => resetFocus(current?.problem);
         }
         entries.push(["Expected", python(row.expected)], ["Actual", python(row.actual)]);
         card.append(fields(entries));
+        if (row.plot_image_base64) {
+          const preview = el("div", "plot-preview");
+          const img = el("img");
+          img.src = `data:image/png;base64,${row.plot_image_base64}`;
+          img.alt = "Rendered Matplotlib plot";
+          preview.append(img);
+          card.append(preview);
+        }
         if (row.error) card.append(el("pre", "red", row.error));
         return card;
       }
@@ -2351,7 +2361,8 @@ if (sample) {
           if (report.warning) target.append(el("p", "message gold", report.warning));
           if (report.exported_path) target.append(el("p", "message muted", "Exported to " + report.exported_path));
           const firstFailure = rows.find(row => !row.passed);
-          rows.forEach(row => target.append(resultCase(current, row, row === firstFailure)));
+          const expanded = firstFailure || rows.find(row => row.plot_image_base64);
+          rows.forEach(row => target.append(resultCase(current, row, row === expanded)));
         } else {
           const ready = emptyState("terminal", current ? "Ready to run" : "Waiting for a problem",
             current ? "Run the sample tests or submit your solution." : "Open a daily challenge or choose a problem.");

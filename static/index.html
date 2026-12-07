@@ -199,6 +199,40 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
+  .editor-panel > .toolbar {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-block: 5px;
+}
+
+#focus-timer:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px 2px 9px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+#focus-clock {
+  margin-right: 4px;
+  color: var(--muted);
+  font: 12px/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#focus-clock[data-phase="warning"] { color: var(--gold); }
+#focus-clock[data-phase="overtime"] { color: var(--red); }
+
+#focus-timer .button {
+  min-height: 26px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+#focus-toggle { min-width: 54px; }
   </style>
 </head>
 <body class="antialiased">
@@ -291,6 +325,15 @@
         <section class="panel editor-panel" aria-label="Python code editor">
           <header class="toolbar">
             <div class="file-tab"><i data-icon="file"></i>solution.py</div>
+            <div id="focus-timer" role="group" aria-label="Interview Focus Timer"
+     title="Interview Focus Timer" hidden>
+  <span id="focus-clock" role="timer" aria-label="Elapsed time / target time">
+    00:00 / 00:00
+  </span>
+  <button id="focus-toggle" type="button" class="button ghost small">Pause</button>
+  <button id="focus-reset" type="button" class="button ghost small"
+          aria-label="Reset focus timer">Reset</button>
+</div>
             <div class="row"><span class="language">Python</span><span class="divider"></span><button id="reset" class="button ghost small" disabled><i data-icon="reset"></i>Reset Code</button></div>
           </header>
           <div class="editor-area">
@@ -514,10 +557,65 @@
         $("description").scrollTop = 0;
       }
 
+      const focusMinutes = { Basic: 10, Easy: 15, Medium: 30, Hard: 45 };
+let focusTarget = 0;
+let focusInterval = null;
+let focusStarted = null;
+let focusSaved = 0;
+let focusVersion = 0;
+
+function focusElapsed() {
+  return focusSaved + (focusStarted === null ? 0 : performance.now() - focusStarted);
+}
+
+function focusTime(seconds) {
+  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+function drawFocus() {
+  const elapsed = Math.floor(focusElapsed() / 1000);
+  const clock = $("focus-clock");
+  clock.textContent = `${focusTime(elapsed)} / ${focusTime(focusTarget)}`;
+  clock.dataset.phase = elapsed > focusTarget ? "overtime"
+    : elapsed >= focusTarget * 0.8 ? "warning" : "normal";
+  $("focus-toggle").textContent = focusStarted === null ? "Resume" : "Pause";
+}
+
+function pauseFocus(elapsed = focusElapsed()) {
+  clearInterval(focusInterval);
+  focusInterval = null;
+  focusSaved = elapsed;
+  focusStarted = null;
+  drawFocus();
+}
+
+function resumeFocus() {
+  if (!focusTarget || focusStarted !== null) return;
+  focusStarted = performance.now();
+  focusInterval = setInterval(drawFocus, 1000);
+  drawFocus();
+}
+
+function resetFocus(problem) {
+  focusVersion += 1;
+  focusTarget = (focusMinutes[problem?.difficulty] ?? 0) * 60;
+  $("focus-timer").hidden = !focusTarget;
+  pauseFocus(0);
+  if (focusTarget) resumeFocus();
+}
+
+$("focus-toggle").onclick = () => {
+  if (focusStarted === null) resumeFocus();
+  else pauseFocus();
+};
+$("focus-reset").onclick = () => resetFocus(current?.problem);
       function openProblem(problem, daily, message) {
         ++selectionVersion;
         if (editor && current) current.view = editor.saveViewState();
         current = problem ? sessionFor(problem) : null;
+        resetFocus(problem);
         $("daily").classList.toggle("active", daily);
         $("bank").classList.toggle("active", !daily);
         $("context").textContent = daily ? "Daily Challenge" : "Problem bank";
@@ -798,7 +896,12 @@
           const rows = report.results;
           const accepted = report.all_passed;
           const sample = current.lastAction === "sample";
-          const title = sample ? (accepted ? "Samples passed" : "Samples failed") : (accepted ? "Accepted" : "Failed");
+          let title;
+if (sample) {
+  title = accepted ? "Samples passed" : "Samples failed";
+} else {
+  title = accepted ? `Accepted · Solved in ${report.solveTime}` : "Failed";
+}
           const receipt = el("div", "receipt");
           receipt.append(el("strong", accepted ? "green" : "red", title),
             el("span", "muted mono", rows.filter(row => row.passed).length + "/" + rows.length + " passed"),
@@ -832,6 +935,8 @@
         const p = session.problem;
         const cases = p.test_cases.slice(0, 2);
         if (sample && !cases.length) return;
+        const submittedAt = focusElapsed();
+        const submittedVersion = focusVersion;
         session.busy = action;
         session.runError = "";
         session.report = null;
@@ -842,6 +947,10 @@
             ? await api("run", { code: session.code, func_name: p.func_name, test_cases: cases })
             : await api("submit", { problem_id: p.id, code: session.code });
           session.lastAction = action;
+          if (action === "submit" && session.report.all_passed === true) {
+  session.report.solveTime = focusTime(Math.floor(submittedAt / 1000));
+  if (submittedVersion === focusVersion) pauseFocus(submittedAt);
+}
           if (!sample) {
             refreshStats();
             if ($("drawer").open) loadBank();

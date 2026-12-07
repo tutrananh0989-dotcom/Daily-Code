@@ -1,88 +1,89 @@
-# Daily Code Dojo
+﻿# Daily Code Dojo
 
-A lightweight, local-first Python coding practice web app inspired by LeetCode. Built with **Streamlit** and **SQLite**, it lets you solve daily algorithm challenges, pull fresh problems from public internet datasets, run your code safely in an isolated process, and track your progress offline.
+Daily Code Dojo is a local Python practice workspace for algorithms, technical interviews, and data science.
+
+## Overview & Tech Stack
+
+- **Backend** — [`server.py`](server.py) serves the workspace and its API with FastAPI. SQLite stores problems, submissions, personal notes, and mock interview history in `data/dojo.db`.
+- **Frontend** — [`static/index.html`](static/index.html) provides a dark-mode workspace with Monaco Editor and a plain-text editor fallback. The page loads Monaco from a CDN.
+- **Grading** — [`src/runner.py`](src/runner.py) executes Python in a separate subprocess with a time limit and captures stdout. Run only trusted code. The subprocess has the local user's operating-system permissions.
+- **Data science** — The grader and exercise generator use `numpy`, `pandas`, `matplotlib`, and `scikit-learn`.
 
 ## Key Features
 
-- **Daily Challenge & Problem Bank:** Practice a deterministic daily problem or browse the full problem bank filtered by difficulty (`Basic`, `Easy`, `Medium`, `Hard`).
-- **Curated & Internet-Sourced Problems:** Comes preloaded with structured seed problems and supports fetching additional Python tasks directly from the public Hugging Face `MBPP` dataset API (and external JSON sources).
-- **Isolated Code Runner:** Executes submitted Python code in a separate `subprocess` with a 2-second timeout (`Time Limit Exceeded` protection) and captures console `print()` output independently from test results.
-- **Local Progress Persistence:** Stores problems, submission code, pass/fail status, runtime (ms), and daily streaks in a local SQLite database (`data/dojo.db`).
+### Coding Workspace
 
-## Tech Stack
+- **Daily Challenge and Problem Bank** — Open the daily problem or browse by difficulty, solved status, and track. Fetch algorithm exercises from MBPP or generate new data science exercises locally.
+- **Editor and Console** — Use **Run Sample** to check the first two cases. **Submit** runs the full test suite, records the attempt, and exports passing code to `solutions/`. Both run in isolated Python subprocesses. The Console displays case results and stdout.
+- **Review** — Keep per-problem **Personal Notes**, revisit attempts in **Submissions**, and reveal the reference solution when ready. If a problem is already solved, its available reference solution opens directly.
 
-- **Language:** Python 3
-- **UI Framework:** Streamlit
-- **Database:** SQLite (`sqlite3` built-in)
-- **Data Fetching:** `requests` (Hugging Face Datasets Server REST API)
-- **Execution Sandbox:** Python `subprocess` & `tempfile`
+### Interview & Study Modes
+
+- **Interview Focus Timer** — The workspace timer uses difficulty targets of 10, 15, 30, and 45 minutes for Basic, Easy, Medium, and Hard problems.
+- **Mock Interview** — Work through two problems in 45 minutes, with an unsolved Easy and Medium preferred when available. The mode locks notes, solutions, and resources. Its scorecard shows the outcome and time spent per problem. SQLite saves results for **Past Mock Interviews**.
+- **Structured Study Roadmap** — Follow four stages in order: Python Core & Strings, Hash Maps, Sets & Structures, Core Algorithms, and Data Science Libraries. **Continue Learning** recommends the first unsolved problem in the earliest stage with work remaining.
+
+### Data Science & AI Track
+
+- **Library tracks** — Practice NumPy, Pandas, Matplotlib, and Scikit-Learn with seeded exercises and a procedural generator built from 24 blueprints.
+- **Custom grading** — Numerical results support tolerance-based comparisons. The Console shows cell-level diffs for matrices and DataFrames, plus PNG previews for Matplotlib figures.
+- **DS Library Guides** — Explore concepts and syntax examples, jump straight to each library's filtered exercises, and preview SciPy and PyTorch as next steps.
+
+### Analytics & Resources
+
+- **Analytics** — Review passed submissions in the 90-day activity heatmap and track mastery by difficulty and category.
+- **Learning Resources & Docs** — Browse curated references and save custom bookmarks in your browser.
 
 ## Project Structure
 
 ```text
 daily-code-dojo/
-├── app.py                  # Streamlit UI entry point
-├── requirements.txt        # Python dependencies
-├── .gitignore
-├── data/
-│   └── dojo.db             # Local SQLite database (auto-generated on first run)
-└── src/
-    ├── __init__.py
-    ├── database.py         # SQLite schema, CRUD operations, and streak tracking
-    ├── fetcher.py          # Seed problems and internet dataset importers
-    └── runner.py           # Isolated subprocess test runner with timeout handling
+|-- server.py          # FastAPI routes and startup initialization
+|-- requirements.txt  # Python dependencies
+|-- src/
+|   |-- database.py    # SQLite storage, progress queries, and solution exports
+|   |-- fetcher.py     # Seed exercises, dataset importers, and procedural generation
+|   `-- runner.py      # Subprocess grading and Console result generation
+|-- static/
+|   `-- index.html     # Browser workspace, editor, and dialogs
+|-- data/
+|   `-- dojo.db        # Local SQLite database created at startup
+`-- solutions/        # Python files exported from passing submissions
 ```
 
-## Getting Started
+## Setup & Running Locally
 
-### 1. Clone the repository
+From the repository root, create and activate a virtual environment.
 
-```bash
-git clone https://github.com/tutrananh0989-dotcom/Daily-Code.git
-cd daily-code-dojo
-```
+**Windows (Git Bash)**
 
-### 2. Create and activate a virtual environment
-
-**Windows (Git Bash):**
 ```bash
 python -m venv venv
 source venv/Scripts/activate
 ```
 
-**macOS / Linux:**
+**macOS or Linux (Bash or Zsh)**
+
 ```bash
 python3 -m venv venv
 source venv/bin/activate
 ```
 
-### 3. Install dependencies
+Install the project dependencies. The current `requirements.txt` omits FastAPI and Uvicorn, so install them separately and ensure Pydantic 2 is available for the API models.
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m pip install fastapi uvicorn "pydantic>=2"
 ```
 
-### 4. Launch the app
+Start the server.
 
 ```bash
-python -m streamlit run app.py
+python -m uvicorn server:app --reload
 ```
 
-Open the local URL shown in your terminal (default: `http://localhost:8501`). On first launch, the app automatically initializes `data/dojo.db` and seeds the starter problem set.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Startup creates `data/dojo.db` and seeds the starter algorithm and data science exercises when the bank is empty. With an existing bank, startup adds missing data science seeds and backfills available starter reference solutions while preserving saved progress.
 
-## Module Verification
+## Version Control Notes
 
-Each backend module includes a standalone smoke test you can run from the project root:
-
-```bash
-python -m src.database
-python -m src.fetcher
-python -m src.runner
-```
-
-## Planned Enhancements
-
-- Syntax-highlighted code editor integration (`streamlit-ace`)
-- Dedicated **Solved & History** review dashboard
-- Automatic export of accepted solutions to `solutions/<difficulty>/<slug>.py`
-- Per-problem personal notes for algorithm patterns and complexity analysis
+`.gitignore` excludes `data/`, `solutions/`, and `venv/`. The database and accepted-solution exports are local artifacts. Back them up separately if you want to move them to another machine.

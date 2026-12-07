@@ -49,6 +49,11 @@ def init_db() -> None:
                 submitted_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS problem_notes (
+                problem_id INTEGER PRIMARY KEY REFERENCES problems(id) ON DELETE CASCADE,
+                notes TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_submission_history
                 ON submissions (problem_id, submitted_at DESC, id DESC);
             CREATE INDEX IF NOT EXISTS idx_passed_submissions
@@ -92,6 +97,49 @@ def get_all_problems(difficulty: str = "All") -> list[dict]:
         params = (difficulty,)
     with _connection() as db:
         return [_problem_dict(row) for row in db.execute(query + " ORDER BY id", params)]
+
+
+def get_problem_bank(difficulty: str = "All", status: str = "All") -> list[dict]:
+    """Filter the bank by difficulty and whether any submission ever passed."""
+    if status not in ("All", "Unsolved", "Solved"):
+        raise ValueError("Status must be All, Unsolved, or Solved.")
+    with _connection() as db:
+        rows = db.execute("""
+            WITH solved AS (
+                SELECT DISTINCT problem_id FROM submissions WHERE passed = 1
+            )
+            SELECT p.*, s.problem_id IS NOT NULL AS is_solved
+            FROM problems AS p
+            LEFT JOIN solved AS s ON s.problem_id = p.id
+            WHERE (:difficulty = 'All' OR p.difficulty = :difficulty)
+              AND (:status = 'All' OR (s.problem_id IS NOT NULL) = (:status = 'Solved'))
+            ORDER BY p.id
+        """, {"difficulty": difficulty, "status": status})
+        return [
+            {**_problem_dict(row), "is_solved": bool(row["is_solved"])}
+            for row in rows
+        ]
+
+
+def get_problem_notes(problem_id: int) -> str:
+    """Return the saved text, or an empty string for a problem without notes."""
+    with _connection() as db:
+        row = db.execute(
+            "SELECT notes FROM problem_notes WHERE problem_id = ?", (problem_id,)
+        ).fetchone()
+        return row["notes"] if row is not None else ""
+
+
+def save_problem_notes(problem_id: int, notes: str) -> None:
+    """Save the note verbatim, or clear it when the editor is empty."""
+    with _connection() as db:
+        if not notes.strip():
+            db.execute("DELETE FROM problem_notes WHERE problem_id = ?", (problem_id,))
+            return
+        db.execute("""
+            INSERT INTO problem_notes (problem_id, notes) VALUES (?, ?)
+            ON CONFLICT(problem_id) DO UPDATE SET notes = excluded.notes
+        """, (problem_id, notes))
 
 
 def get_daily_problem() -> dict | None:
@@ -175,10 +223,25 @@ def _smoke_test() -> None:
 
     save_submission(problem_id, sample["starter_code"], False, 0.4)
     assert get_stats() == {"total": 1, "solved": 0, "streak": 0}
+    assert get_problem_bank("Basic", "Unsolved") == [{**problems[0], "is_solved": False}]
+    assert get_problem_bank(status="Solved") == []
     save_submission(problem_id, "def double(n): return 2 * n", True, 0.3)
     history = get_submission_history(problem_id)
     assert [row["passed"] for row in history] == [1, 0]
     assert get_stats() == {"total": 1, "solved": 1, "streak": 1}
+    save_submission(problem_id, sample["starter_code"], False, 0.4)
+    assert get_problem_bank("Basic", "Solved") == [{**problems[0], "is_solved": True}]
+    assert get_problem_bank(status="Unsolved") == []
+    assert get_problem_bank("Hard", "Solved") == []
+
+    assert get_problem_notes(problem_id) == ""
+    save_problem_notes(problem_id, "Multiply by two.")
+    init_db()
+    assert get_problem_notes(problem_id) == "Multiply by two."
+    save_problem_notes(problem_id, "Time: O(1)\nSpace: O(1)")
+    assert get_problem_notes(problem_id) == "Time: O(1)\nSpace: O(1)"
+    save_problem_notes(problem_id, "")
+    assert get_problem_notes(problem_id) == ""
     print("All database smoke tests passed.")
 
 

@@ -8,11 +8,13 @@ from datetime import date, datetime
 import streamlit as st
 
 from src.database import (
-    get_all_problems,
     get_daily_problem,
+    get_problem_bank,
+    get_problem_notes,
     get_stats,
     get_submission_history,
     init_db,
+    save_problem_notes,
     save_submission,
 )
 from src.fetcher import fetch_from_huggingface_mbpp, seed_initial_problems
@@ -56,16 +58,31 @@ def select_problem() -> dict | None:
             st.session_state.daily_date = today
         return st.session_state.daily_problem
 
+    state = st.session_state
     level = st.selectbox("Difficulty", ["All", *LEVEL_COLORS])
-    problems = get_all_problems(difficulty=level)
-    if not problems:
+    solved_id = state.pop("just_solved_id", None)
+    if solved_id is not None and state.get("bank_status") == "Unsolved":
+        # Keep the accepted solution and its notes open for review.
+        state.bank_status = "All"
+        st.caption("Status changed to All so you can review your solution.")
+    status = st.selectbox("Status", ["All", "Unsolved", "Solved"], key="bank_status")
+    by_id = {p["id"]: p for p in get_problem_bank(level, status)}
+    if not by_id:
         return None
-    return st.selectbox(
-        "Problem",
-        problems,
-        format_func=lambda p: f"{p['id']}. {p['title']}",
-        key=f"problem_{level}",
+
+    def problem_label(problem_id: int) -> str:
+        problem = by_id[problem_id]
+        prefix = "✓ " if problem["is_solved"] else ""
+        return f"{prefix}{problem_id}. {problem['title']}"
+
+    if solved_id in by_id:
+        state.bank_problem_id = solved_id
+    elif state.get("bank_problem_id") not in by_id:
+        state.pop("bank_problem_id", None)
+    selected_id = st.selectbox(
+        "Problem", list(by_id), format_func=problem_label, key="bank_problem_id"
     )
+    return by_id[selected_id]
 
 
 def function_call(name: str, args: list) -> str:
@@ -87,6 +104,39 @@ def show_problem(problem: dict) -> None:
             call = function_call(problem["func_name"], case["args"])
             sample = f"assert {call} == {case['expected']!r}"
         st.code(sample, language="python", wrap_lines=True)
+
+
+def show_notes(problem_id: int) -> None:
+    """Keep unsaved drafts separate when switching between problems."""
+    with st.expander("Personal Notes"):
+        drafts = st.session_state.setdefault("note_drafts", {})
+        key = f"notes_{problem_id}"
+        if key not in st.session_state:
+            st.session_state[key] = (
+                drafts[problem_id] if problem_id in drafts else get_problem_notes(problem_id)
+            )
+
+        def remember_draft() -> None:
+            drafts[problem_id] = st.session_state[key]
+
+        notes = st.text_area(
+            "Notes",
+            key=key,
+            on_change=remember_draft,
+            height=180,
+            label_visibility="collapsed",
+            placeholder="Algorithm idea\nTime complexity\nSpace complexity\nLessons learned",
+        )
+        if st.button("Save Notes", key=f"save_notes_{problem_id}"):
+            try:
+                save_problem_notes(problem_id, notes)
+            except sqlite3.Error:
+                st.error("Could not save your notes. Your draft is still here. Try again.")
+            else:
+                drafts.pop(problem_id, None)
+                st.success("Notes saved." if notes.strip() else "Notes cleared.")
+        elif problem_id in drafts:
+            st.caption("Unsaved changes. Save your notes before closing this session.")
 
 
 def history_label(attempt: dict) -> str:
@@ -141,7 +191,7 @@ def show_results(report: dict, func_name: str) -> None:
 
 def show_editor(problem: dict) -> None:
     state = st.session_state
-    if state.get("active_problem_id") != problem["id"]:
+    if state.get("active_problem_id") != problem["id"] or "editor" not in state:
         state.active_problem_id = problem["id"]
         state.editor = problem["starter_code"]
         state.pop("last_report", None)
@@ -159,6 +209,11 @@ def show_editor(problem: dict) -> None:
                 save_submission(problem["id"], code, report["all_passed"], report["runtime_ms"])
             except sqlite3.Error:
                 st.warning("The tests ran, but the submission could not be saved.")
+            else:
+                if report["all_passed"] and problem.get("is_solved") is False:
+                    # Refresh the bank label only after the first saved pass.
+                    state.just_solved_id = problem["id"]
+                    st.rerun()
 
     if "last_report" in state:
         st.markdown("**Last submission**")
@@ -190,11 +245,12 @@ def main() -> None:
         problem = select_problem()
 
     if problem is None:
-        st.info("No problems found. Choose another difficulty or fetch more problems.")
+        st.info("No problems match these filters. Try another difficulty or status.")
     else:
         left, right = st.columns([1, 1.3], gap="large")
         with left:
             show_problem(problem)
+            show_notes(problem["id"])
         with right:
             show_editor(problem)
         # Read after grading so the new attempt appears on the same run.

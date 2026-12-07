@@ -233,6 +233,336 @@
 }
 
 #focus-toggle { min-width: 54px; }
+  /* Learning Resources & Docs */
+
+#resources-dialog {
+  width: min(820px, calc(100% - 24px));
+  max-height: 88dvh;
+  margin: auto;
+  padding: 24px;
+  border-radius: 14px;
+  overflow-y: auto;
+}
+
+#resources-dialog h2 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -.65px;
+  margin-bottom: 4px;
+}
+
+#resources-dialog > header {
+  align-items: flex-start;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.resource-controls {
+  margin: 18px 0;
+}
+
+#resources-dialog input,
+#resources-dialog select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--well);
+  color: var(--ink);
+  font-size: 13px;
+  transition: border-color .15s;
+}
+
+#resources-dialog input:focus,
+#resources-dialog select:focus {
+  border-color: var(--gold);
+  outline: none;
+}
+
+.resource-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.resource-filter {
+  padding: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  transition: background .15s, border-color .15s;
+}
+
+.resource-filter:hover {
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.resource-filter[aria-pressed="true"] {
+  background: #332c23;
+  border-color: #5a462e;
+  color: var(--gold);
+}
+
+/* Resource cards */
+
+.resource-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.resource-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--well);
+  transition: background .15s, border-color .15s;
+}
+
+.resource-card:hover {
+  background: var(--raised);
+  border-color: #665139;
+}
+
+.resource-card-link {
+  display: block;
+  flex: 1;
+  padding: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.resource-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.resource-card-title {
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.resource-card-link:hover .resource-card-title {
+  color: var(--gold);
+}
+
+.resource-external-icon {
+  flex: none;
+  color: var(--gold);
+  font-size: 16px;
+}
+
+.resource-description {
+  margin: 6px 0 11px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.resource-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resource-category {
+  font-size: 10px;
+}
+
+.resource-category[data-category="Algorithms"] {
+  color: var(--gold);
+  background: #332b20;
+  border-color: #51412b;
+}
+
+.resource-category[data-category="Python Syntax"] {
+  color: #94c7ff;
+  background: #213040;
+  border-color: #304357;
+}
+
+.resource-category[data-category="Libraries"] {
+  color: var(--green);
+  background: #20372b;
+  border-color: #314c3c;
+}
+
+.resource-category[data-category="Custom"] {
+  color: #c4a7ff;
+  background: #30283e;
+  border-color: #493a60;
+}
+
+.resource-delete {
+  align-self: flex-end;
+  margin: 0 8px 8px;
+  color: var(--red);
+}
+
+.resource-empty {
+  grid-column: 1 / -1;
+  padding: 30px 12px;
+  text-align: center;
+}
+
+#resource-count {
+  margin: 12px 0 9px;
+}
+
+#resource-status:not(:empty) {
+  margin-top: 10px;
+}
+
+/* Custom bookmark form */
+
+.custom-link-details {
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--well);
+}
+
+.custom-link-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.custom-link-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.custom-link-details[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.custom-link-details[open] > summary .icon {
+  transform: rotate(45deg);
+}
+
+#custom-link-form {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+}
+
+#custom-link-form label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#custom-link-form input,
+#custom-link-form select {
+  margin-bottom: 5px;
+}
+
+#custom-link-form > .row {
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+
+.resource-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* Contextual problem references */
+
+.quick-references {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.reference-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.reference-label .icon {
+  width: 13px;
+  height: 13px;
+}
+
+#quick-reference-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reference-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid #4e3e2b;
+  border-radius: 5px;
+  background: #2c261f;
+  color: var(--gold);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 550;
+  transition: background .15s;
+}
+
+.reference-chip:hover {
+  background: #423424;
+  border-color: var(--gold);
+}
+
+.reference-chip .resource-external-icon {
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  #resources-dialog {
+    padding: 16px;
+  }
+
+  #resources-dialog h2 {
+    font-size: 18px;
+  }
+
+  .resource-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .resource-filter {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+}
   </style>
 </head>
 <body class="antialiased">
@@ -270,6 +600,12 @@
       <nav class="nav-actions" aria-label="Workspace actions">
         <button id="daily" class="button ghost active"><i data-icon="calendar"></i>Daily Challenge</button>
         <button id="open-analytics" class="button ghost" aria-haspopup="dialog" aria-controls="analytics">Analytics</button>
+        <button id="open-resources"
+        class="button ghost"
+        aria-haspopup="dialog"
+        aria-controls="resources-dialog">
+  <i data-icon="book"></i>Resources
+</button>
         <button id="bank" class="button ghost" aria-haspopup="dialog" aria-controls="drawer"><i data-icon="bank"></i>Problems</button>
         <button id="fetch" class="button outline"><i data-icon="plus"></i><span>Fetch +10 Problems</span></button>
       </nav>
@@ -294,6 +630,12 @@
             <span id="difficulty" class="pill level"></span>
             <span class="pill"><i data-icon="tag"></i><span id="category"></span></span>
           </div>
+          <div id="quick-references" class="quick-references" hidden>
+  <span class="reference-label">
+    <i data-icon="book"></i>References
+  </span>
+  <div id="quick-reference-list"></div>
+</div>
         </header>
         <div class="tabs" role="tablist" aria-label="Problem information">
           <button class="tab" id="tab-description" role="tab" aria-selected="true" aria-controls="description"><i data-icon="book"></i>Description</button>
@@ -395,6 +737,102 @@
       <section><h3>Category Mastery</h3><div id="category-bars"></div></section>
     </div>
   </dialog>
+  <dialog id="resources-dialog"
+        class="overlay"
+        aria-labelledby="resources-title">
+
+  <header class="row spaced">
+    <div>
+      <h2 id="resources-title">Learning Resources &amp; Docs</h2>
+      <p class="hint">Your personal programming reference library.</p>
+    </div>
+
+    <form method="dialog">
+      <button class="button ghost" aria-label="Close resources">
+        <i data-icon="close"></i>
+      </button>
+    </form>
+  </header>
+
+  <div class="resource-controls">
+    <input id="resource-search"
+           type="search"
+           placeholder="Search documentation, topics, or resources..."
+           aria-label="Search resources"
+           autocomplete="off"
+           autofocus>
+
+    <div id="resource-filters"
+         class="resource-filters"
+         role="group"
+         aria-label="Filter resources by category">
+
+      <button type="button" class="resource-filter"
+              data-filter="All" aria-pressed="true">All</button>
+
+      <button type="button" class="resource-filter"
+              data-filter="Algorithms" aria-pressed="false">Algorithms</button>
+
+      <button type="button" class="resource-filter"
+              data-filter="Python Syntax" aria-pressed="false">Python Syntax</button>
+
+      <button type="button" class="resource-filter"
+              data-filter="Libraries" aria-pressed="false">Libraries</button>
+
+      <button type="button" class="resource-filter"
+              data-filter="Custom" aria-pressed="false">Custom</button>
+    </div>
+  </div>
+
+  <details id="custom-link-details" class="custom-link-details">
+    <summary>
+      <i data-icon="plus"></i>Add Custom Link
+    </summary>
+
+    <form id="custom-link-form" novalidate>
+      <label for="resource-title-input">Title</label>
+      <input id="resource-title-input"
+             type="text"
+             placeholder="e.g. Python Cheat Sheet"
+             maxlength="100"
+             required>
+
+      <label for="resource-url-input">URL</label>
+      <input id="resource-url-input"
+             type="url"
+             placeholder="https://example.com"
+             maxlength="2048"
+             required>
+
+      <label for="resource-category-input">Category</label>
+      <select id="resource-category-input">
+        <option>Custom</option>
+        <option>Algorithms</option>
+        <option>Python Syntax</option>
+        <option>Libraries</option>
+      </select>
+
+      <div class="row spaced">
+        <span class="hint">Stored locally in your browser.</span>
+
+        <button type="submit" class="button primary">
+          <i data-icon="plus"></i>Add Link
+        </button>
+      </div>
+    </form>
+  </details>
+
+  <p id="resource-status" class="hint" role="status"></p>
+  <p id="resource-count" class="hint" aria-live="polite"></p>
+
+  <div id="resource-list" class="resource-grid"></div>
+
+  <footer class="resource-footer">
+    <span>All resources open in a new tab.</span>
+    <span>Personal bookmarks are stored locally.</span>
+  </footer>
+
+</dialog>
   <dialog id="confirm-reset" class="overlay confirm" aria-labelledby="reset-title" aria-describedby="reset-detail">
     <h2 id="reset-title">Reset code?</h2><p id="reset-detail">Replace your current draft with this problem’s starter code?</p>
     <div class="row" style="justify-content:flex-end"><button id="cancel-reset" class="button outline" autofocus>Cancel</button><button id="apply-reset" class="button primary">Reset code</button></div>
@@ -531,8 +969,572 @@
         });
       }
 
+      // Learning Resources & Docs
+
+const RESOURCE_STORAGE_KEY = "daily-code-dojo:custom-resources";
+
+const RESOURCE_CATEGORIES = [
+  "Algorithms",
+  "Python Syntax",
+  "Libraries",
+  "Custom"
+];
+
+const BUILTIN_RESOURCES = [
+  // Algorithms
+  {
+    id: "visualgo",
+    title: "VisuAlgo",
+    url: "https://visualgo.net",
+    category: "Algorithms",
+    description: "Interactive visualizations of algorithms and data structures."
+  },
+  {
+    id: "cp-algorithms",
+    title: "CP-Algorithms",
+    url: "https://cp-algorithms.com",
+    category: "Algorithms",
+    description: "Algorithm explanations for competitive programming."
+  },
+  {
+    id: "big-o",
+    title: "Big-O Cheat Sheet",
+    url: "https://www.bigocheatsheet.com",
+    category: "Algorithms",
+    description: "Compare algorithm time and space complexities."
+  },
+  {
+    id: "neetcode",
+    title: "NeetCode Roadmap",
+    url: "https://neetcode.io/roadmap",
+    category: "Algorithms",
+    description: "A structured roadmap for coding interview preparation."
+  },
+
+  // Python Syntax
+  {
+    id: "python",
+    title: "Official Python 3 Docs",
+    url: "https://docs.python.org/3/",
+    category: "Python Syntax",
+    description: "The official Python language documentation."
+  },
+  {
+    id: "stdlib",
+    title: "Python Standard Library",
+    url: "https://docs.python.org/3/library/index.html",
+    category: "Python Syntax",
+    description: "Reference for Python's built-in modules and utilities."
+  },
+  {
+    id: "realpython",
+    title: "Real Python",
+    url: "https://realpython.com",
+    category: "Python Syntax",
+    description: "Practical Python tutorials and programming guides."
+  },
+  {
+    id: "python-tutor",
+    title: "Python Tutor Visualizer",
+    url: "https://pythontutor.com",
+    category: "Python Syntax",
+    description: "Visualize Python execution and variable states."
+  },
+
+  // Libraries
+  {
+    id: "numpy",
+    title: "NumPy Documentation",
+    url: "https://numpy.org/doc/stable/",
+    category: "Libraries",
+    description: "Numerical computing, arrays, and vectorized operations."
+  },
+  {
+    id: "pandas",
+    title: "Pandas Docs",
+    url: "https://pandas.pydata.org/docs/",
+    category: "Libraries",
+    description: "Data manipulation, analysis, and DataFrame operations."
+  },
+  {
+    id: "sklearn",
+    title: "Scikit-learn Docs",
+    url: "https://scikit-learn.org/stable/",
+    category: "Libraries",
+    description: "Machine learning algorithms and preprocessing tools."
+  },
+  {
+    id: "fastapi",
+    title: "FastAPI Docs",
+    url: "https://fastapi.tiangolo.com",
+    category: "Libraries",
+    description: "Build modern Python APIs with type hints."
+  }
+];
+
+const PYTHON_DATA_STRUCTURES = {
+  title: "Python Data Structures",
+  url: "https://docs.python.org/3/tutorial/datastructures.html"
+};
+
+let activeResourceFilter = "All";
+      function validateResourceURL(value) {
+  if (typeof value !== "string") return null;
+
+  const text = value.trim();
+
+  if (!/^https?:\/\//i.test(text)) return null;
+
+  try {
+    const url = new URL(text);
+
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      !url.hostname
+    ) {
+      return null;
+    }
+
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function loadCustomResources() {
+  try {
+    const raw = localStorage.getItem(RESOURCE_STORAGE_KEY);
+    const stored = JSON.parse(raw || "[]");
+
+    if (!Array.isArray(stored)) return [];
+
+    return stored
+      .filter(item =>
+        item &&
+        typeof item.title === "string" &&
+        item.title.trim() &&
+        validateResourceURL(item.url) &&
+        RESOURCE_CATEGORIES.includes(item.category)
+      )
+      .map(item => ({
+        title: item.title.trim().slice(0, 100),
+        url: validateResourceURL(item.url),
+        category: item.category,
+        description: "Personal bookmark.",
+        custom: true
+      }));
+
+  } catch {
+    return [];
+  }
+}
+
+let customResources = loadCustomResources();
+
+function resourceStatus(message, error = false) {
+  const status = $("resource-status");
+
+  status.textContent = message;
+  status.className = error ? "hint red" : "hint green";
+}
+
+function saveCustomResources(nextResources) {
+  try {
+    localStorage.setItem(
+      RESOURCE_STORAGE_KEY,
+      JSON.stringify(nextResources)
+    );
+
+    customResources = nextResources;
+    return true;
+
+  } catch {
+    resourceStatus(
+      "Could not save bookmarks. Browser storage may be full or disabled.",
+      true
+    );
+
+    return false;
+  }
+}
+
+function deleteCustomResource(resource) {
+  const nextResources = customResources.filter(
+    item => item !== resource
+  );
+
+  if (!saveCustomResources(nextResources)) return;
+
+  renderResources();
+  resourceStatus("Bookmark deleted.");
+}
+function createExternalLink(url, className) {
+  const link = el("a", className);
+
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+
+  return link;
+}
+
+function externalResourceIcon() {
+  const symbol = el("span", "resource-external-icon", "↗");
+
+  symbol.setAttribute("aria-hidden", "true");
+
+  return symbol;
+}
+
+function createResourceTag(category) {
+  const tag = el("span", "pill resource-category", category);
+
+  tag.dataset.category = category;
+
+  return tag;
+}
+
+function createResourceCard(resource) {
+  const card = el("article", "resource-card");
+
+  const link = createExternalLink(
+    resource.url,
+    "resource-card-link"
+  );
+
+  link.setAttribute(
+    "aria-label",
+    resource.title + " (opens in a new tab)"
+  );
+
+  const heading = el("div", "resource-card-heading");
+
+  heading.append(
+    el("h3", "resource-card-title", resource.title),
+    externalResourceIcon()
+  );
+
+  const description = el(
+    "p",
+    "resource-description",
+    resource.description
+  );
+
+  const tags = el("div", "resource-card-tags");
+
+  tags.append(createResourceTag(resource.category));
+
+  if (resource.custom && resource.category !== "Custom") {
+    tags.append(createResourceTag("Custom"));
+  }
+
+  link.append(heading, description, tags);
+  card.append(link);
+
+  if (resource.custom) {
+    const remove = el(
+      "button",
+      "button ghost small resource-delete",
+      "Delete"
+    );
+
+    remove.type = "button";
+
+    remove.setAttribute(
+      "aria-label",
+      "Delete bookmark: " + resource.title
+    );
+
+    remove.onclick = () => deleteCustomResource(resource);
+
+    card.append(remove);
+  }
+
+  return card;
+}
+
+function renderResources() {
+  const query = $("resource-search")
+    .value.trim().toLowerCase();
+
+  const resources = [
+    ...BUILTIN_RESOURCES,
+    ...customResources
+  ];
+
+  const visible = resources.filter(resource => {
+    const matchesCategory =
+      activeResourceFilter === "All" ||
+      (
+        activeResourceFilter === "Custom"
+          ? resource.custom === true
+          : resource.category === activeResourceFilter
+      );
+
+    const searchableText = [
+      resource.title,
+      resource.description,
+      resource.category,
+      resource.url,
+      resource.custom ? "Custom" : ""
+    ].join(" ").toLowerCase();
+
+    return matchesCategory && searchableText.includes(query);
+  });
+
+  $("resource-count").textContent =
+    `${visible.length} resource${visible.length === 1 ? "" : "s"}`;
+
+  const container = $("resource-list");
+
+  container.replaceChildren();
+
+  if (!visible.length) {
+    container.append(
+      el(
+        "p",
+        "hint resource-empty",
+        "No resources match your search."
+      )
+    );
+
+    return;
+  }
+
+  for (const resource of visible) {
+    container.append(createResourceCard(resource));
+  }
+}
+
+function setResourceFilter(category) {
+  activeResourceFilter = category;
+
+  for (const button of $("resource-filters")
+    .querySelectorAll("[data-filter]")) {
+
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.filter === category)
+    );
+  }
+
+  renderResources();
+}
+$("open-resources").onclick = () => {
+  const dialog = $("resources-dialog");
+
+  customResources = loadCustomResources();
+
+  $("resource-search").value = "";
+  $("resource-status").textContent = "";
+
+  setResourceFilter("All");
+
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+
+  $("resource-search").focus();
+};
+
+$("resource-search").addEventListener(
+  "input",
+  renderResources
+);
+
+for (const button of $("resource-filters")
+  .querySelectorAll("[data-filter]")) {
+
+  button.onclick = () => {
+    setResourceFilter(button.dataset.filter);
+  };
+}
+
+$("custom-link-form").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const title = $("resource-title-input").value.trim();
+  const url = validateResourceURL($("resource-url-input").value);
+  const category = $("resource-category-input").value;
+
+  if (!title || title.length > 100) {
+    resourceStatus(
+      "Enter a title between 1 and 100 characters.",
+      true
+    );
+
+    $("resource-title-input").focus();
+    return;
+  }
+
+  if (!url || $("resource-url-input").value.length > 2048) {
+    resourceStatus(
+      "Enter a valid URL starting with http:// or https://.",
+      true
+    );
+
+    $("resource-url-input").focus();
+    return;
+  }
+
+  if (!RESOURCE_CATEGORIES.includes(category)) {
+    resourceStatus("Select a valid category.", true);
+    return;
+  }
+
+  const duplicate = [
+    ...BUILTIN_RESOURCES,
+    ...customResources
+  ].some(resource =>
+    validateResourceURL(resource.url) === url
+  );
+
+  if (duplicate) {
+    resourceStatus(
+      "This URL already exists in your resource library.",
+      true
+    );
+
+    return;
+  }
+
+  const resource = {
+    title,
+    url,
+    category,
+    description: "Personal bookmark.",
+    custom: true
+  };
+
+  if (!saveCustomResources([...customResources, resource])) {
+    return;
+  }
+
+  event.target.reset();
+
+  $("custom-link-details").open = false;
+  $("resource-search").value = "";
+
+  setResourceFilter("Custom");
+  resourceStatus("Bookmark added successfully.");
+});
+
+$("resources-dialog").addEventListener("click", event => {
+  const dialog = $("resources-dialog");
+
+  if (event.target !== dialog) return;
+
+  const rect = dialog.getBoundingClientRect();
+
+  const outside =
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom;
+
+  if (outside) dialog.close();
+});
+const RESOURCE_BY_ID = new Map(
+  BUILTIN_RESOURCES.map(resource => [resource.id, resource])
+);
+
+function getContextualResources(category) {
+  const topic = String(category || "")
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .trim();
+
+  const resource = id => RESOURCE_BY_ID.get(id);
+
+  // Library-specific references
+  if (/\bnumpy\b/.test(topic)) {
+    return [resource("numpy")];
+  }
+
+  if (/\bpandas\b/.test(topic)) {
+    return [resource("pandas")];
+  }
+
+  if (/scikit\s*learn|sklearn|machine learning/.test(topic)) {
+    return [resource("sklearn"), resource("numpy")];
+  }
+
+  if (/fastapi|fast api/.test(topic)) {
+    return [resource("fastapi")];
+  }
+
+  if (/data science/.test(topic)) {
+    return [resource("numpy"), resource("pandas")];
+  }
+
+  // Algorithmic patterns
+  if (
+    /dynamic programming|sliding window|two pointers|backtracking/.test(topic) ||
+    /\bdp\b/.test(topic)
+  ) {
+    return [
+      resource("visualgo"),
+      resource("big-o")
+    ];
+  }
+
+  // Python data structures
+  if (/hash|stack|queue|string|dictionary|array|list|set/.test(topic)) {
+    return [PYTHON_DATA_STRUCTURES];
+  }
+
+  // General algorithms
+  if (/tree|graph|heap|sorting|searching|linked list|binary search/.test(topic)) {
+    return [
+      resource("visualgo"),
+      resource("cp-algorithms")
+    ];
+  }
+
+  if (/math|number theory|combinatorics/.test(topic)) {
+    return [
+      resource("cp-algorithms"),
+      resource("stdlib")
+    ];
+  }
+
+  // Default Python reference
+  return [resource("python")];
+}
+
+function renderQuickReferences(problem) {
+  const section = $("quick-references");
+  const container = $("quick-reference-list");
+
+  container.replaceChildren();
+  section.hidden = !problem;
+
+  if (!problem) return;
+
+  const references = getContextualResources(problem.category);
+
+  for (const resource of references.slice(0, 2)) {
+    const link = createExternalLink(
+      resource.url,
+      "reference-chip"
+    );
+
+    link.setAttribute(
+      "aria-label",
+      resource.title + " (opens in a new tab)"
+    );
+
+    link.append(
+      document.createTextNode(resource.title),
+      externalResourceIcon()
+    );
+
+    container.append(link);
+  }
+}
       function renderProblem(message) {
-        const p = current?.problem;
+  const p = current?.problem;
+  renderQuickReferences(p);
         $("statement").hidden = !p;
         $("tags").hidden = !p;
         $("problem-message").hidden = !!p;

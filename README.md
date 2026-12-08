@@ -1,4 +1,4 @@
-﻿# Daily Code Dojo
+# Daily Code Dojo
 
 Daily Code Dojo is a local Python practice workspace for algorithms, technical interviews, and data science.
 

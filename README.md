@@ -53,36 +53,61 @@ daily-code-dojo/
 
 ## Setup & Running Locally
 
-From the repository root, create and activate a virtual environment.
+### 1. Clone the Repository
 
-**Windows (Git Bash)**
+```bash
+git clone https://github.com/tutrananh0989-dotcom/Daily-Code.git
+cd Daily-Code
+```
+
+### 2. Create & Activate Virtual Environment
+
+**Windows PowerShell**
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+*Note: If PowerShell blocks script execution, run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` once and retry.*
+
+**Windows Command Prompt (CMD)**
+
+```cmd
+python -m venv venv
+venv\Scripts\activate.bat
+```
+
+**Git Bash / Linux / macOS**
 
 ```bash
 python -m venv venv
-source venv/Scripts/activate
+source venv/Scripts/activate  # On Linux/macOS: source venv/bin/activate
 ```
 
-**macOS or Linux (Bash or Zsh)**
+*Note: On Linux/macOS, replace `python` with `python3` if `python` is not mapped to Python 3.*
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
+### 3. Install Dependencies & Start the Server
 
-Install the project dependencies. The current `requirements.txt` omits FastAPI and Uvicorn, so install them separately and ensure Pydantic 2 is available for the API models.
+`requirements.txt` currently omits FastAPI and Uvicorn, so install them alongside Pydantic v2 before starting the server:
 
 ```bash
 python -m pip install -r requirements.txt
 python -m pip install fastapi uvicorn "pydantic>=2"
-```
-
-Start the server.
-
-```bash
 python -m uvicorn server:app --reload
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). A fresh clone includes `data/` and `solutions/` through their `.gitkeep` files. On first start, the server creates `data/dojo.db` and automatically seeds the starter Python and data science exercises. With an existing bank, startup adds missing data science seeds and backfills available starter reference solutions while preserving saved progress.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser (`data/dojo.db` and starter problems are initialized automatically on first launch; existing databases preserve saved progress).
+
+### Troubleshooting (Windows)
+
+If binding to port `8000` fails with `[WinError 10013]` (for example, due to a reserved Windows/Hyper-V port range or another local service), start the server on a different port instead:
+
+```bash
+python -m uvicorn server:app --reload --port 8001
+```
+
+Then open [http://127.0.0.1:8001](http://127.0.0.1:8001) in your browser.
 
 ## Version Control Notes
 

@@ -13,7 +13,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from src import database
-from src.fetcher import SEED_PROBLEMS, fetch_more_problems, seed_data_science_problems, seed_initial_problems
+from src.fetcher import (
+    SEED_PROBLEMS,
+    fetch_more_problems,
+    seed_data_science_problems,
+    seed_initial_problems,
+    seed_oop_problems,
+)
 from src.runner import evaluate_code
 
 
@@ -22,7 +28,7 @@ logger = logging.getLogger(__name__)
 ProblemId = Annotated[int, Field(gt=0, le=2**63 - 1)]
 Difficulty = Literal["All", "Basic", "Easy", "Medium", "Hard"]
 Status = Literal["All", "Unsolved", "Solved"]
-Track = Literal["All", "Algorithms", "Data Science", "NumPy", "Pandas", "Matplotlib", "Scikit-Learn"]
+Track = Literal["All", "Algorithms", "OOP", "Data Science", "NumPy", "Pandas", "Matplotlib", "Scikit-Learn"]
 
 
 class FetchRequest(BaseModel):
@@ -89,6 +95,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         seed_initial_problems()
     else:
         database.backfill_reference_solutions(SEED_PROBLEMS)
+        seed_oop_problems()
         seed_data_science_problems()
     yield
 

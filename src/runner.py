@@ -296,6 +296,8 @@ def _worker() -> None:
         source = compile(request["code"], "<submission>", "exec", dont_inherit=True)
         exec(source, module.__dict__)
         name = request["func_name"]
+        # This stored name can refer to a class. Assertion tests call it from
+        # the submission namespace, while argument tests call it directly.
         function = module.__dict__.get(name)
         if not callable(function):
             raise NameError(f"Define a callable named {name!r}.")

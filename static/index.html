@@ -188,6 +188,9 @@
     .ds-guide dt { color: var(--ink); font-weight: 600; font-size: 13px; }
     .ds-guide dd { color: var(--muted); margin: 2px 0 8px; font-size: 13px; }
     .ds-guide .row { flex-wrap: wrap; }
+    .guide-snippet + .guide-snippet { margin-top: 12px; }
+    .guide-snippet .row { margin-bottom: 6px; }
+    .guide-snippet .section-title { margin: 0; }
     #analytics section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
     #activity-grid { display: grid; grid-template-rows: repeat(7, 15px); grid-template-columns: 28px; grid-auto-columns: minmax(0, 15px); gap: 3px; }
     #activity-grid small, #activity-range { color: var(--muted); font: 11px/15px var(--mono); }
@@ -697,12 +700,13 @@
 </button>
         <button id="bank" class="button ghost" aria-haspopup="dialog" aria-controls="drawer"><i data-icon="bank"></i>Problems</button>
         <button id="open-roadmap" class="button ghost" aria-haspopup="dialog" aria-controls="roadmap">Roadmap</button>
-        <button id="open-ds-guides" class="button ghost" aria-haspopup="dialog" aria-controls="ds-guides">DS Library Guides</button>
+        <button id="open-ds-guides" class="button ghost" aria-haspopup="dialog" aria-controls="ds-guides">Study Guides</button>
         <button id="mock-interview" class="button ghost" aria-haspopup="dialog" aria-controls="interview-setup">Mock Interview</button>
         <div class="row fetch-controls">
           <select id="fetch-topic" aria-label="Fetch topic">
             <option value="All">All Topics</option>
             <option>Algorithms</option>
+            <option>OOP</option>
             <option value="Data Science">Data Science (All)</option>
             <option>NumPy</option><option>Pandas</option><option>Matplotlib</option><option>Scikit-Learn</option>
           </select>
@@ -861,24 +865,26 @@
       <div class="row">
         <label>Difficulty<select id="difficulty-filter"><option>All</option><option>Basic</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
         <label>Status<select id="status-filter"><option>All</option><option>Unsolved</option><option>Solved</option></select></label>
-        <label>Track<select id="track-filter"><option>All</option><option>Algorithms</option><option>Data Science</option><optgroup label="Data Science Libraries"><option>NumPy</option><option>Pandas</option><option>Matplotlib</option><option>Scikit-Learn</option></optgroup></select></label>
+        <label>Track<select id="track-filter"><option>All</option><option>Algorithms</option><option>OOP</option><option>Data Science</option><optgroup label="Data Science Libraries"><option>NumPy</option><option>Pandas</option><option>Matplotlib</option><option>Scikit-Learn</option></optgroup></select></label>
       </div>
     </div>
     <div class="bank-body"><p class="hint" id="bank-count" role="status"></p><div id="bank-list"></div></div>
   </dialog>
   <dialog id="ds-guides" class="overlay" aria-labelledby="ds-guides-title">
     <header class="row spaced">
-      <h2 id="ds-guides-title">DS Library Guides</h2>
-      <form method="dialog"><button class="button ghost" aria-label="Close library guides" autofocus><i data-icon="close"></i></button></form>
+      <h2 id="ds-guides-title">Study Guides</h2>
+      <form method="dialog"><button class="button ghost" aria-label="Close study guides" autofocus><i data-icon="close"></i></button></form>
     </header>
-    <div class="tabs" role="tablist" aria-label="Data science libraries">
-      <button type="button" class="tab" role="tab" id="tab-guide-numpy" aria-selected="true" aria-controls="guide-numpy">NumPy</button>
+    <div class="tabs" role="tablist" aria-label="Study guide topics">
+      <button type="button" class="tab" role="tab" id="tab-guide-oop" aria-selected="true" aria-controls="guide-oop">OOP Basics</button>
+      <button type="button" class="tab" role="tab" id="tab-guide-numpy" aria-selected="false" aria-controls="guide-numpy" tabindex="-1">NumPy</button>
       <button type="button" class="tab" role="tab" id="tab-guide-pandas" aria-selected="false" aria-controls="guide-pandas" tabindex="-1">Pandas</button>
       <button type="button" class="tab" role="tab" id="tab-guide-matplotlib" aria-selected="false" aria-controls="guide-matplotlib" tabindex="-1">Matplotlib</button>
       <button type="button" class="tab" role="tab" id="tab-guide-sklearn" aria-selected="false" aria-controls="guide-sklearn" tabindex="-1">Scikit-Learn</button>
       <button type="button" class="tab" role="tab" id="tab-guide-next" aria-selected="false" aria-controls="guide-next" tabindex="-1">Next Steps</button>
     </div>
-    <section class="ds-guide" role="tabpanel" id="guide-numpy" aria-labelledby="tab-guide-numpy" tabindex="0"></section>
+    <section class="ds-guide" role="tabpanel" id="guide-oop" aria-labelledby="tab-guide-oop" tabindex="0"></section>
+    <section class="ds-guide" role="tabpanel" id="guide-numpy" aria-labelledby="tab-guide-numpy" tabindex="0" hidden></section>
     <section class="ds-guide" role="tabpanel" id="guide-pandas" aria-labelledby="tab-guide-pandas" tabindex="0" hidden></section>
     <section class="ds-guide" role="tabpanel" id="guide-matplotlib" aria-labelledby="tab-guide-matplotlib" tabindex="0" hidden></section>
     <section class="ds-guide" role="tabpanel" id="guide-sklearn" aria-labelledby="tab-guide-sklearn" tabindex="0" hidden></section>
@@ -1231,6 +1237,13 @@ const BUILTIN_RESOURCES = [
     url: "https://docs.python.org/3/",
     category: "Python Syntax",
     description: "The official Python language documentation."
+  },
+  {
+    id: "oop",
+    title: "Python Classes Tutorial",
+    url: "https://docs.python.org/3/tutorial/classes.html",
+    category: "Python Syntax",
+    description: "Learn how Python classes, objects, and inheritance work."
   },
   {
     id: "stdlib",
@@ -1661,10 +1674,14 @@ const RESOURCE_BY_ID = new Map(
 function getContextualResources(category) {
   const topic = String(category || "")
     .toLowerCase()
-    .replace(/[-_]+/g, " ")
+    .replace(/[-_\s]+/g, " ")
     .trim();
 
   const resource = id => RESOURCE_BY_ID.get(id);
+
+  if (topic === "python oop") {
+    return [resource("oop")];
+  }
 
   // Library-specific references
   if (/\bnumpy\b/.test(topic)) {
@@ -2814,7 +2831,53 @@ if (sample) {
       $("status-filter").onchange = loadBank;
       $("track-filter").onchange = loadBank;
 
-      const libraryGuides = [
+      const studyGuides = [
+        {
+          id: "oop", track: "OOP", title: "Python OOP (Introduction & Basics)", concepts: [
+            ["1. Why OOP? Classes vs. Objects", "Object-oriented programming groups related data and behavior. A class defines what its objects can store and do. Calling the class creates an object, also called an instance. Two Notebook instances can track different page counts."],
+            ["2. __init__ Constructor & self", "Python calls __init__ to set up each new instance. self refers to the current instance, so self.title = title saves the argument on that instance. Python supplies self when you call a method such as notebook.add_pages(3)."],
+            ["3. Attributes, Methods & Dunder Methods (__str__)", "An attribute such as notebook.title holds a value. A method such as notebook.add_pages() acts on the object. Names with double underscores on both sides are called dunder methods. Python calls __str__ when you use str(notebook) or print(notebook), and the method must return a string."],
+            ["4. Encapsulation & Inheritance (super())", "Encapsulation gives callers methods to read or change state in a controlled way. A leading underscore marks an attribute intended for internal use. A subclass inherits behavior from its base class and can override methods. Use super() to reuse inherited initialization or behavior."]
+          ], snippets: [
+            ["Create an object and update its state", `class Notebook:
+    def __init__(self, title):
+        self.title = title
+        self._pages = 0
+
+    def add_pages(self, count):
+        if count > 0:
+            self._pages += count
+
+    def __str__(self):
+        return f"{self.title}: {self._pages} pages"
+
+
+notes = Notebook("Field notes")
+ideas = Notebook("Ideas")
+notes.add_pages(3)
+print(notes)  # Field notes: 3 pages
+print(ideas)  # Ideas: 0 pages`],
+            ["Inherit and extend a method", `class Animal:
+    def __init__(self, name):
+        self.name = name
+
+    def describe(self):
+        return f"{self.name} is an animal"
+
+
+class Penguin(Animal):
+    def __init__(self, name, habitat):
+        super().__init__(name)
+        self.habitat = habitat
+
+    def describe(self):
+        return f"{super().describe()} from {self.habitat}"
+
+
+penguin = Penguin("Pip", "Antarctica")
+print(penguin.describe())  # Pip is an animal from Antarctica`]
+          ]
+        },
         {
           id: "numpy", track: "NumPy", concepts: [
             ["ndarray", "A multidimensional array holds values of a common data type. Inspect its shape and dtype before operating on it."],
@@ -2901,17 +2964,39 @@ print(x.grad)  # tensor([2., 4., 6.])`
         }
       ];
 
-      for (const guide of libraryGuides) {
+      for (const guide of studyGuides) {
         const panel = $("guide-" + guide.id);
         const concepts = el("section");
         const list = el("dl");
         for (const [term, definition] of guide.concepts) list.append(el("dt", "", term), el("dd", "", definition));
         concepts.append(el("h3", "section-title", guide.title || "Concepts"), list);
         const syntax = el("section");
-        const snippet = el("pre", "solution-code");
-        snippet.tabIndex = 0;
-        snippet.append(el("code", "", guide.code));
-        syntax.append(el("h3", "section-title", "Syntax Cheatsheet"), snippet);
+        syntax.append(el("h3", "section-title", "Syntax Cheatsheet"));
+        for (const [title, code] of guide.snippets || [["", guide.code]]) {
+          const snippet = el("pre", "solution-code");
+          snippet.tabIndex = 0;
+          snippet.append(el("code", "", code));
+          if (title) {
+            const example = el("div", "guide-snippet");
+            const heading = el("div", "row spaced");
+            const copy = el("button", "button outline small", "Copy");
+            copy.type = "button";
+            copy.setAttribute("aria-label", "Copy example: " + title);
+            copy.onclick = async () => {
+              try {
+                await navigator.clipboard.writeText(code);
+                toast("Python example copied.");
+              } catch {
+                toast("Could not copy the example. Select the code to copy it manually.");
+              }
+            };
+            heading.append(el("h4", "section-title", title), copy);
+            example.append(heading, snippet);
+            syntax.append(example);
+          } else {
+            syntax.append(snippet);
+          }
+        }
         panel.append(concepts, syntax);
         if (guide.track) {
           const actions = el("div", "row");

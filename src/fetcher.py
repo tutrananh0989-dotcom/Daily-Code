@@ -57,6 +57,430 @@ def _seed(title: str, difficulty: str, category: str, signature: str,
     }
 
 
+def _oop_problem(slug: str, title: str, difficulty: str, name: str,
+                 description: str, starter: str, solution: str, assertions: list[str]) -> dict:
+    return {
+        "slug": f"oop-{slug}",
+        "title": title,
+        "difficulty": difficulty,
+        "category": "Python - OOP",
+        "description": description,
+        "func_name": name,
+        "starter_code": dedent(starter).strip() + "\n",
+        "reference_solution": dedent(solution).strip() + "\n",
+        "test_cases": [{"assert_expr": assertion} for assertion in assertions],
+    }
+
+
+_OOP_SEED_PROBLEMS = (
+    _oop_problem(
+        "student", "Student Profile & Greeting", "Basic", "Student",
+        "Create a Student class. In __init__(self, name, major), store both values as "
+        "instance attributes. Have introduce() return 'Hi, I am <name> studying <major>.'",
+        '''
+        class Student:
+            """Store a student's name and major."""
+
+            def __init__(self, name, major):
+                """Save the name and major on this student."""
+                pass
+
+            def introduce(self):
+                """Return this student's introduction."""
+                pass
+        ''',
+        '''
+        class Student:
+            def __init__(self, name, major):
+                self.name = name
+                self.major = major
+
+            def introduce(self):
+                return f"Hi, I am {self.name} studying {self.major}."
+        ''',
+        [
+            'assert Student("Ada", "Math").introduce() == "Hi, I am Ada studying Math."',
+            'assert Student("Sam Lee", "Computer Science").introduce() == '
+            '"Hi, I am Sam Lee studying Computer Science."',
+            'assert (student := Student("Mina", "Art")).name == "Mina" and student.major == "Art"',
+            'assert (\n'
+            '    (first := Student("Ada", "Math")).name == "Ada"\n'
+            '    and Student("Mina", "Art").name == "Mina"\n'
+            '    and first.introduce() == "Hi, I am Ada studying Math."\n'
+            ')',
+        ],
+    ),
+    _oop_problem(
+        "rectangle", "Rectangle Geometry", "Basic", "Rectangle",
+        "Create a Rectangle with width and height instance attributes. Given positive dimensions, "
+        "area() returns width times height, perimeter() returns twice the sum of both dimensions, "
+        "and is_square() returns a Boolean indicating whether the dimensions are equal.",
+        '''
+        class Rectangle:
+            """Represent a rectangle with a width and a height."""
+
+            def __init__(self, width, height):
+                """Save the rectangle's dimensions."""
+                pass
+
+            def area(self):
+                """Return the area."""
+                pass
+
+            def perimeter(self):
+                """Return the perimeter."""
+                pass
+
+            def is_square(self):
+                """Check whether the dimensions are equal."""
+                pass
+        ''',
+        '''
+        class Rectangle:
+            def __init__(self, width, height):
+                self.width = width
+                self.height = height
+
+            def area(self):
+                return self.width * self.height
+
+            def perimeter(self):
+                return 2 * (self.width + self.height)
+
+            def is_square(self):
+                return self.width == self.height
+        ''',
+        [
+            "assert (shape := Rectangle(3, 5)).area() == 15 and shape.perimeter() == 16",
+            "assert Rectangle(2, 7).is_square() is False",
+            "assert (shape := Rectangle(4, 4)).is_square() is True and shape.area() == 16",
+            "assert (shape := Rectangle(2.5, 4)).width == 2.5 and shape.height == 4 "
+            "and shape.area() == 10 and shape.perimeter() == 13",
+        ],
+    ),
+    _oop_problem(
+        "counter", "Step Counter", "Basic", "Counter",
+        "Create a Counter with an initial value of start (default 0). increment(step=1) adds step "
+        "to the current value, decrement(step=1) subtracts it, reset() sets the value to zero, "
+        "and get_value() returns the current value. The counter can go below zero.",
+        '''
+        class Counter:
+            """Keep a running integer count."""
+
+            def __init__(self, start=0):
+                """Initialize the counter to start."""
+                pass
+
+            def increment(self, step=1):
+                """Add step to the current value."""
+                pass
+
+            def decrement(self, step=1):
+                """Subtract step from the current value."""
+                pass
+
+            def reset(self):
+                """Set the current value to zero."""
+                pass
+
+            def get_value(self):
+                """Return the current value."""
+                pass
+        ''',
+        '''
+        class Counter:
+            def __init__(self, start=0):
+                self._value = start
+
+            def increment(self, step=1):
+                self._value += step
+
+            def decrement(self, step=1):
+                self._value -= step
+
+            def reset(self):
+                self._value = 0
+
+            def get_value(self):
+                return self._value
+        ''',
+        [
+            "assert Counter().get_value() == 0 and Counter(10).get_value() == 10",
+            "assert (\n"
+            "    (counter := Counter(5)).get_value() == 5\n"
+            "    and (counter.increment(), counter.get_value())[-1] == 6\n"
+            "    and (counter.increment(3), counter.get_value())[-1] == 9\n"
+            ")",
+            "assert (\n"
+            "    (counter := Counter(1)).get_value() == 1\n"
+            "    and (counter.decrement(), counter.get_value())[-1] == 0\n"
+            "    and (counter.decrement(4), counter.get_value())[-1] == -4\n"
+            ")",
+            "assert (\n"
+            "    (first := Counter(8)).get_value() == 8\n"
+            "    and (second := Counter(3)).get_value() == 3\n"
+            "    and (first.reset(), first.get_value())[-1] == 0\n"
+            "    and second.get_value() == 3\n"
+            ")",
+        ],
+    ),
+    _oop_problem(
+        "bank-account", "Bank Account with Validation", "Easy", "BankAccount",
+        "Create a BankAccount that stores owner and starts with a nonnegative balance (default 0). "
+        "deposit(amount) adds a positive amount and ignores zero or negative amounts. "
+        "withdraw(amount) subtracts a positive amount up to the current balance and returns True. "
+        "If the amount is invalid or would overdraw the account, return False and leave the balance unchanged. "
+        "get_balance() returns the current balance.",
+        '''
+        class BankAccount:
+            """Track an account owner's balance."""
+
+            def __init__(self, owner, balance=0):
+                """Save the owner and initial balance."""
+                pass
+
+            def deposit(self, amount):
+                """Add a positive amount to the balance."""
+                pass
+
+            def withdraw(self, amount):
+                """Return whether the requested withdrawal succeeded."""
+                pass
+
+            def get_balance(self):
+                """Return the current balance."""
+                pass
+        ''',
+        '''
+        class BankAccount:
+            def __init__(self, owner, balance=0):
+                self.owner = owner
+                self._balance = balance
+
+            def deposit(self, amount):
+                if amount > 0:
+                    self._balance += amount
+
+            def withdraw(self, amount):
+                if not 0 < amount <= self._balance:
+                    return False
+                self._balance -= amount
+                return True
+
+            def get_balance(self):
+                return self._balance
+        ''',
+        [
+            'assert (account := BankAccount("Ada")).owner == "Ada" and account.get_balance() == 0',
+            'assert (\n'
+            '    (account := BankAccount("Ben", 20)).get_balance() == 20\n'
+            '    and (account.deposit(7), account.get_balance())[-1] == 27\n'
+            '    and (account.deposit(0), account.get_balance())[-1] == 27\n'
+            '    and (account.deposit(-3), account.get_balance())[-1] == 27\n'
+            ')',
+            'assert (account := BankAccount("Casey", 30)).withdraw(12) is True and '
+            'account.get_balance() == 18 and account.withdraw(18) is True and account.get_balance() == 0',
+            'assert (account := BankAccount("Dee", 10)).withdraw(11) is False and '
+            'account.withdraw(0) is False and account.withdraw(-2) is False and account.get_balance() == 10',
+        ],
+    ),
+    _oop_problem(
+        "shopping-cart", "Shopping Cart Manager", "Easy", "ShoppingCart",
+        "Create a ShoppingCart that starts empty. add_item(name, price, qty=1) adds a quantity "
+        "at the given unit price. When the name is already in the cart, increase its quantity "
+        "and keep its original unit price. Assume positive quantities and nonnegative prices. "
+        "remove_item(name) removes the entire entry and ignores missing names. "
+        "total_items() returns the sum of quantities, and total_price() returns the sum of "
+        "unit price times quantity for all entries.",
+        '''
+        class ShoppingCart:
+            """Manage the items and quantities in a shopping cart."""
+
+            def __init__(self):
+                """Start with an empty cart."""
+                pass
+
+            def add_item(self, name, price, qty=1):
+                """Add an item or increase the quantity of an existing one."""
+                pass
+
+            def remove_item(self, name):
+                """Remove all units of the named item if present."""
+                pass
+
+            def total_items(self):
+                """Return the sum of item quantities."""
+                pass
+
+            def total_price(self):
+                """Return the combined price of all units."""
+                pass
+        ''',
+        '''
+        class ShoppingCart:
+            def __init__(self):
+                self._items = {}
+
+            def add_item(self, name, price, qty=1):
+                saved_price, saved_qty = self._items.get(name, (price, 0))
+                self._items[name] = (saved_price, saved_qty + qty)
+
+            def remove_item(self, name):
+                self._items.pop(name, None)
+
+            def total_items(self):
+                return sum(qty for price, qty in self._items.values())
+
+            def total_price(self):
+                return sum(price * qty for price, qty in self._items.values())
+        ''',
+        [
+            "assert (cart := ShoppingCart()).total_items() == 0 and cart.total_price() == 0",
+            'assert (\n'
+            '    (cart := ShoppingCart()).total_items() == 0\n'
+            '    and (cart.add_item("Pen", 1.5), cart.total_items())[-1] == 1\n'
+            '    and (cart.add_item("Notebook", 4, 2), cart.total_items())[-1] == 3\n'
+            '    and cart.total_price() == 9.5\n'
+            ')',
+            'assert (\n'
+            '    (cart := ShoppingCart()).total_items() == 0\n'
+            '    and (cart.add_item("Pen", 2, 3), cart.total_price())[-1] == 6\n'
+            '    and (cart.add_item("Pen", 9, 2), cart.total_price())[-1] == 10\n'
+            '    and cart.total_items() == 5\n'
+            ')',
+            'assert (\n'
+            '    (cart := ShoppingCart()).total_items() == 0\n'
+            '    and (cart.add_item("Pen", 2, 3), cart.total_items())[-1] == 3\n'
+            '    and (cart.add_item("Book", 8), cart.total_items())[-1] == 4\n'
+            '    and (cart.remove_item("Pen"), cart.total_items())[-1] == 1\n'
+            '    and (cart.remove_item("Missing"), cart.total_price())[-1] == 8\n'
+            '    and ShoppingCart().total_items() == 0\n'
+            ')',
+        ],
+    ),
+    _oop_problem(
+        "library-book", "Library Book & String Representation", "Easy", "Book",
+        "Create a Book with title, author, and an is_borrowed attribute that starts at False. "
+        "borrow() marks the book as borrowed, and return_book() marks it as available again. "
+        "Implement __str__() so str(book) returns '<title> by <author> (Available)' or "
+        "'<title> by <author> (Borrowed)' depending on its state.",
+        '''
+        class Book:
+            """Represent a library book and its borrowing status."""
+
+            def __init__(self, title, author):
+                """Save the title and author and mark the book as available."""
+                pass
+
+            def borrow(self):
+                """Mark the book as borrowed."""
+                pass
+
+            def return_book(self):
+                """Mark the book as available."""
+                pass
+
+            def __str__(self):
+                """Return the title, author, and current borrowing status."""
+                pass
+        ''',
+        '''
+        class Book:
+            def __init__(self, title, author):
+                self.title = title
+                self.author = author
+                self.is_borrowed = False
+
+            def borrow(self):
+                self.is_borrowed = True
+
+            def return_book(self):
+                self.is_borrowed = False
+
+            def __str__(self):
+                status = "Borrowed" if self.is_borrowed else "Available"
+                return f"{self.title} by {self.author} ({status})"
+        ''',
+        [
+            'assert (book := Book("Dune", "Frank Herbert")).title == "Dune" and '
+            'book.author == "Frank Herbert" and book.is_borrowed is False',
+            'assert str(Book("Kindred", "Octavia Butler")) == "Kindred by Octavia Butler (Available)"',
+            'assert (\n'
+            '    (book := Book("Dune", "Frank Herbert")).is_borrowed is False\n'
+            '    and (book.borrow(), book.is_borrowed)[-1] is True\n'
+            '    and str(book) == "Dune by Frank Herbert (Borrowed)"\n'
+            ')',
+            'assert (\n'
+            '    (book := Book("Dune", "Frank Herbert")).is_borrowed is False\n'
+            '    and (book.borrow(), book.is_borrowed)[-1] is True\n'
+            '    and (book.return_book(), book.is_borrowed)[-1] is False\n'
+            '    and str(book) == "Dune by Frank Herbert (Available)"\n'
+            ')',
+        ],
+    ),
+    _oop_problem(
+        "vehicle-inheritance", "Vehicle & ElectricCar Inheritance", "Medium", "Vehicle",
+        "Create Vehicle(brand, speed). Store brand and speed, and have describe() return "
+        "'<brand> travels at <speed> km/h.'. Create ElectricCar(brand, speed, battery_kwh) "
+        "as a Vehicle subclass. Use super().__init__() to initialize the inherited attributes "
+        "and store battery_kwh too. Override describe() to append "
+        "' Battery capacity: <battery_kwh> kWh.' to the base description.",
+        '''
+        class Vehicle:
+            """Represent a vehicle with a brand and a speed."""
+
+            def __init__(self, brand, speed):
+                """Save the brand and speed."""
+                pass
+
+            def describe(self):
+                """Return the brand and speed as a sentence."""
+                pass
+
+
+        class ElectricCar(Vehicle):
+            """Extend Vehicle with a battery capacity."""
+
+            def __init__(self, brand, speed, battery_kwh):
+                """Initialize the vehicle and save its battery capacity."""
+                pass
+
+            def describe(self):
+                """Return the vehicle description with its battery capacity."""
+                pass
+        ''',
+        '''
+        class Vehicle:
+            def __init__(self, brand, speed):
+                self.brand = brand
+                self.speed = speed
+
+            def describe(self):
+                return f"{self.brand} travels at {self.speed} km/h."
+
+
+        class ElectricCar(Vehicle):
+            def __init__(self, brand, speed, battery_kwh):
+                super().__init__(brand, speed)
+                self.battery_kwh = battery_kwh
+
+            def describe(self):
+                return f"{super().describe()} Battery capacity: {self.battery_kwh} kWh."
+        ''',
+        [
+            'assert (car := Vehicle("Orion", 90)).brand == "Orion" and car.speed == 90 and '
+            'car.describe() == "Orion travels at 90 km/h."',
+            'assert isinstance(car := ElectricCar("Nova", 120, 75), Vehicle) and '
+            '(car.brand, car.speed, car.battery_kwh) == ("Nova", 120, 75)',
+            'assert ElectricCar("Nova", 120, 75).describe() == '
+            '"Nova travels at 120 km/h. Battery capacity: 75 kWh."',
+            'assert ElectricCar("City EV", 0, 42.5).describe() == '
+            '"City EV travels at 0 km/h. Battery capacity: 42.5 kWh."',
+        ],
+    ),
+)
+
+
 SEED_PROBLEMS = (
     _seed(
         "Sum of Digits", "Basic", "Math", "sum_digits(n)",
@@ -201,6 +625,7 @@ SEED_PROBLEMS = (
         return best
         """,
     ),
+    *_OOP_SEED_PROBLEMS,
 )
 
 
@@ -430,10 +855,205 @@ def seed_data_science_problems() -> int:
     return sum(upsert_problem(problem) for problem in DATA_SCIENCE_PROBLEMS)
 
 
+def seed_oop_problems() -> int:
+    """Add missing OOP exercises to an existing problem bank."""
+    return sum(upsert_problem(problem) for problem in _OOP_SEED_PROBLEMS)
+
+
 def seed_initial_problems() -> int:
     """Create the schema if necessary and insert the starter curriculum."""
     init_db()
     return sum(upsert_problem(problem) for problem in SEED_PROBLEMS) + seed_data_science_problems()
+
+
+def _name_badge(rng: random.Random) -> dict:
+    event = rng.choice(("Art Fair", "Book Club", "Game Night", "Science Camp"))
+    separator = rng.choice((" / ", " - ", " | "))
+    return _oop_problem(
+        "name-badge", "Name Badge", "Basic", "NameBadge",
+        f"Create NameBadge(name) and save name as an instance attribute. "
+        f"Have label() return the event name {event!r}, then {separator!r}, then the attendee's name.",
+        '''
+        class NameBadge:
+            """Represent an attendee's name badge."""
+
+            def __init__(self, name):
+                """Store the attendee's name."""
+                pass
+
+            def label(self):
+                """Return the badge text."""
+                pass
+        ''',
+        f'''
+        class NameBadge:
+            def __init__(self, name):
+                self.name = name
+
+            def label(self):
+                return {event + separator!r} + self.name
+        ''',
+        [
+            f"assert NameBadge({name!r}).label() == {event + separator + name!r}"
+            for name in ("Avery", "Sam Lee", "Jordan")
+        ] + ["assert NameBadge('Talia').name == 'Talia'"],
+    )
+
+
+def _reading_goal(rng: random.Random) -> dict:
+    goal = rng.randint(15, 100)
+    pages = rng.randint(2, goal - 1)
+    extra = rng.randint(1, 20)
+    return _oop_problem(
+        "reading-goal", "Reading Goal", "Basic", "ReadingGoal",
+        f"Create ReadingGoal() with zero pages read and a target of {goal} pages. "
+        "read(pages) adds a positive number of pages to the running total. "
+        "remaining() returns the number of pages still needed, with a minimum of zero.",
+        '''
+        class ReadingGoal:
+            """Track progress toward a reading target."""
+
+            def __init__(self):
+                """Start with zero pages read."""
+                pass
+
+            def read(self, pages):
+                """Record pages read in this session."""
+                pass
+
+            def remaining(self):
+                """Return the pages still needed to reach the target."""
+                pass
+        ''',
+        f'''
+        class ReadingGoal:
+            def __init__(self):
+                self._pages_read = 0
+
+            def read(self, pages):
+                self._pages_read += pages
+
+            def remaining(self):
+                return max(0, {goal} - self._pages_read)
+        ''',
+        [
+            f"assert ReadingGoal().remaining() == {goal}",
+            f"assert (goal := ReadingGoal()) and (goal.read({pages}), goal.remaining())[-1] == {goal - pages}",
+            f"assert (goal := ReadingGoal()) and "
+            f"(goal.read({pages}), goal.read({goal - pages + extra}), goal.remaining())[-1] == 0",
+        ],
+    )
+
+
+def _time_block(rng: random.Random) -> dict:
+    block_minutes = rng.randint(5, 45)
+    blocks = rng.randint(2, 10)
+    duration = blocks * block_minutes
+    return _oop_problem(
+        "time-block", "Time Block Planner", "Basic", "TimeBlock",
+        f"Create TimeBlock(blocks) and store the nonnegative block count as blocks. "
+        f"Each block lasts {block_minutes} minutes. duration() returns the total number of minutes. "
+        "fits_in(minutes) returns True if that duration fits within the given time, including an exact fit.",
+        '''
+        class TimeBlock:
+            """Represent a plan made of equal time blocks."""
+
+            def __init__(self, blocks):
+                """Store the number of blocks."""
+                pass
+
+            def duration(self):
+                """Return the total duration in minutes."""
+                pass
+
+            def fits_in(self, minutes):
+                """Check whether there is enough time for the plan."""
+                pass
+        ''',
+        f'''
+        class TimeBlock:
+            def __init__(self, blocks):
+                self.blocks = blocks
+
+            def duration(self):
+                return self.blocks * {block_minutes}
+
+            def fits_in(self, minutes):
+                return self.duration() <= minutes
+        ''',
+        [
+            f"assert (plan := TimeBlock({blocks})).blocks == {blocks} and plan.duration() == {duration}",
+            f"assert (plan := TimeBlock({blocks})).fits_in({duration}) is True and "
+            f"plan.fits_in({duration - 1}) is False",
+            "assert (plan := TimeBlock(0)).duration() == 0 and plan.fits_in(0) is True",
+        ],
+    )
+
+
+def _event_ticket(rng: random.Random) -> dict:
+    event = rng.choice(("Film Night", "Winter Concert", "Museum Tour", "Spring Play"))
+    price = rng.randint(5, 40)
+    quantity = rng.randint(2, 8)
+    return _oop_problem(
+        "event-ticket", "Event Ticket Receipt", "Basic", "Ticket",
+        f"Create Ticket(holder, quantity=1) and store both arguments as instance attributes. "
+        f"Each ticket for {event} costs {price} US dollars. Have total_price() return the integer cost of "
+        f"all tickets. Implement __str__() to return '{event} ticket for <holder> (USD <total>)'.",
+        '''
+        class Ticket:
+            """Represent a customer's event tickets."""
+
+            def __init__(self, holder, quantity=1):
+                """Store the holder and ticket quantity."""
+                pass
+
+            def total_price(self):
+                """Return the total cost in dollars."""
+                pass
+
+            def __str__(self):
+                """Return the customer's ticket receipt text."""
+                pass
+        ''',
+        f'''
+        class Ticket:
+            def __init__(self, holder, quantity=1):
+                self.holder = holder
+                self.quantity = quantity
+
+            def total_price(self):
+                return self.quantity * {price}
+
+            def __str__(self):
+                return f"{event} ticket for {{self.holder}} (USD {{self.total_price()}})"
+        ''',
+        [
+            f"assert Ticket('Ada').total_price() == {price}",
+            f"assert (ticket := Ticket('Luis', {quantity})).holder == 'Luis' and "
+            f"ticket.quantity == {quantity} and ticket.total_price() == {price * quantity}",
+            f"assert str(Ticket('Ada', {quantity})) == '{event} ticket for Ada (USD {price * quantity})'",
+        ],
+    )
+
+
+_OOP_BLUEPRINTS = (_name_badge, _reading_goal, _time_block, _event_ticket)
+
+
+def generate_oop_problems(count: int = 10) -> list[dict]:
+    """Build fresh class exercises, cycling through all blueprints in each batch."""
+    if type(count) is not int or count < 0:
+        raise ValueError("Problem count must be a nonnegative integer.")
+    rng = random.Random()
+    problems = []
+    for start in range(0, count, len(_OOP_BLUEPRINTS)):
+        size = min(count - start, len(_OOP_BLUEPRINTS))
+        for blueprint in rng.sample(_OOP_BLUEPRINTS, size):
+            variant = f"{rng.getrandbits(64):016x}"
+            problem = blueprint(rng)
+            problem["slug"] += f"-{variant}"
+            problem["title"] += f" · {variant.upper()}"
+            problems.append(problem)
+    return problems
 
 
 @dataclass(frozen=True)
@@ -1157,7 +1777,7 @@ def fetch_more_problems(count: int = 10, topic: str = "All", *, offset: int = 0)
     """Add new titles to the bank, filling a mixed batch locally if MBPP runs short."""
     if type(count) is not int or count < 0:
         raise ValueError("Problem count must be a nonnegative integer.")
-    if topic not in ("All", "Algorithms", "Data Science") and topic not in _DS_BLUEPRINTS:
+    if topic not in ("All", "Algorithms", "OOP", "Data Science") and topic not in _DS_BLUEPRINTS:
         raise ValueError("Unknown fetch topic.")
     if type(offset) is not int or offset < 0:
         raise ValueError("Source offset must be a nonnegative integer.")
@@ -1177,7 +1797,9 @@ def fetch_more_problems(count: int = 10, topic: str = "All", *, offset: int = 0)
 
     library = "All" if topic in ("All", "Data Science") else topic
     while added < count:
-        for problem in generate_ds_problems(count - added, library):
+        batch_size = count - added
+        batch = generate_oop_problems(batch_size) if topic == "OOP" else generate_ds_problems(batch_size, library)
+        for problem in batch:
             added += int(upsert_problem(problem, unique_title=True))
     return added
 

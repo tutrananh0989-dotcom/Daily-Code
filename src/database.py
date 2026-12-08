@@ -137,25 +137,40 @@ def _problem_dict(row: sqlite3.Row) -> dict:
     return problem
 
 
-def get_all_problems(difficulty: str = "All") -> list[dict]:
-    """Return problems in ID order, optionally filtered by exact difficulty."""
-    query = "SELECT * FROM problems"
-    params = ()
-    if difficulty != "All":
-        query += " WHERE difficulty = ?"
-        params = (difficulty,)
+_TRACKS = ("All", "Algorithms", "OOP", "Data Science", "NumPy", "Pandas", "Matplotlib", "Scikit-Learn")
+_TRACK_FILTER = """
+    (:track = 'All'
+        OR (:track = 'Algorithms' AND trim(p.category) NOT LIKE 'Data Science%'
+            AND p.category <> 'Python - OOP')
+        OR (:track = 'OOP' AND p.category = 'Python - OOP')
+        OR (:track = 'Data Science' AND trim(p.category) LIKE 'Data Science%')
+        OR (:track IN ('NumPy', 'Pandas', 'Matplotlib', 'Scikit-Learn')
+            AND trim(p.category) = ('Data Science - ' || :track) COLLATE NOCASE))
+"""
+
+
+def get_all_problems(difficulty: str = "All", track: str = "All") -> list[dict]:
+    """Return problems in ID order, optionally filtered by difficulty and track."""
+    if track not in _TRACKS:
+        raise ValueError("Unknown problem track.")
     with _connection() as db:
-        return [_problem_dict(row) for row in db.execute(query + " ORDER BY id", params)]
+        rows = db.execute(f"""
+            SELECT p.* FROM problems AS p
+            WHERE (:difficulty = 'All' OR p.difficulty = :difficulty)
+              AND {_TRACK_FILTER}
+            ORDER BY p.id
+        """, {"difficulty": difficulty, "track": track})
+        return [_problem_dict(row) for row in rows]
 
 
 def get_problem_bank(difficulty: str = "All", status: str = "All", track: str = "All") -> list[dict]:
     """Filter the bank by difficulty, solved status, and curriculum track."""
     if status not in ("All", "Unsolved", "Solved"):
         raise ValueError("Status must be All, Unsolved, or Solved.")
-    if track not in ("All", "Algorithms", "Data Science", "NumPy", "Pandas", "Matplotlib", "Scikit-Learn"):
+    if track not in _TRACKS:
         raise ValueError("Unknown problem track.")
     with _connection() as db:
-        rows = db.execute("""
+        rows = db.execute(f"""
             WITH solved AS (
                 SELECT DISTINCT problem_id FROM submissions WHERE passed = 1
             )
@@ -164,11 +179,7 @@ def get_problem_bank(difficulty: str = "All", status: str = "All", track: str = 
             LEFT JOIN solved AS s ON s.problem_id = p.id
             WHERE (:difficulty = 'All' OR p.difficulty = :difficulty)
               AND (:status = 'All' OR (s.problem_id IS NOT NULL) = (:status = 'Solved'))
-              AND (:track = 'All'
-                OR (:track = 'Algorithms' AND trim(p.category) NOT LIKE 'Data Science%')
-                OR (:track = 'Data Science' AND trim(p.category) LIKE 'Data Science%')
-                OR (:track IN ('NumPy', 'Pandas', 'Matplotlib', 'Scikit-Learn')
-                    AND trim(p.category) = ('Data Science - ' || :track) COLLATE NOCASE))
+              AND {_TRACK_FILTER}
             ORDER BY p.id
         """, {"difficulty": difficulty, "status": status, "track": track})
         return [
@@ -180,12 +191,13 @@ def get_problem_bank(difficulty: str = "All", status: str = "All", track: str = 
 _ROADMAP_STAGES = (
     (1, "Python Core & Strings", "Practice Python fundamentals with strings, arrays, and arithmetic."),
     (2, "Hash Maps, Sets & Structures", "Use dictionaries, sets, stacks, queues, and linked lists to organize data."),
-    (3, "Core Algorithms", "Work through searching, sorting, recursion, and algorithms for trees and graphs."),
-    (4, "Data Science Libraries", "Work with arrays, tables, charts, and machine learning using NumPy, Pandas, Matplotlib, and Scikit-Learn."),
+    (3, "Object-Oriented Programming (OOP Basics)", "Build classes, manage instance state, and extend behavior with inheritance."),
+    (4, "Core Algorithms", "Work through searching, sorting, recursion, and algorithms for trees and graphs."),
+    (5, "Data Science Libraries", "Work with arrays, tables, charts, and machine learning using NumPy, Pandas, Matplotlib, and Scikit-Learn."),
 )
 _ROADMAP_CATEGORY_PATTERNS = (
     (2, re.compile(r"\b(?:hash (?:maps?|tables?)|sets?|dictionar(?:y|ies)|stacks?|queues?|linked lists?)\b")),
-    (3, re.compile(
+    (4, re.compile(
         r"\b(?:dynamic programming|sliding windows?|two pointers?|binary search(?:es)?|"
         r"sort(?:ing)?|recursion|trees?|graphs?)\b"
     )),
@@ -195,13 +207,15 @@ _ROADMAP_CATEGORY_PATTERNS = (
 
 def _roadmap_stage_number(category: str, difficulty: str) -> int:
     category = re.sub(r"[\W_]+", " ", category.casefold()).strip()
+    if category == "python oop":
+        return 3
     if category.startswith("data science"):
-        return 4
+        return 5
     # Specific topics take precedence over general topics in combined categories.
     for stage_number, pattern in _ROADMAP_CATEGORY_PATTERNS:
         if pattern.search(category):
             return stage_number
-    return 3 if difficulty in ("Medium", "Hard") else 1
+    return 4 if difficulty in ("Medium", "Hard") else 1
 
 
 def get_roadmap_progress() -> dict:
